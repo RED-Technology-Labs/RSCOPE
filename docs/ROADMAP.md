@@ -1,5 +1,17 @@
 # Roadmap
 
+## Phase 0 and later implementation
+
+Phase 0 defines the [unified architecture](UNIFIED_INTELLIGENCE_ARCHITECTURE.md), [contract](../schemas/investigation.schema.json) and [audit](audits/PHASE_0_ARCHITECTURE_AUDIT.md). Application behavior and database revision remain at the audited baseline.
+
+| Order | Work and dependencies | Complexity and acceptance |
+| --- | --- | --- |
+| 1 | Type DNS and Web outputs and build a side-by-side legacy projection. Record uncertain or missing provenance. | Medium. Old runs open unchanged and fixtures match the legacy observations while preserving disagreement. |
+| 2 | Extract scheduling from Tauri once typed results exist. Add an additive storage migration for leases, attempt state, events and resumable cursors. | High. Handle cancellation, disk failure, duplicate dispatch and restart without duplicate observations or false completion. |
+| 3 | Index entities and evidence. Version the blob store. Implement import/export after storage snapshots are stable. | High. Validate previous versions, hashes and references, test lossless allowed export/import and bound memory for large files. |
+| 4 | Move renderers to shared graph IDs and paginated projections. Add dataset registry and local fingerprint rules after provenance support. | High. Selection and replay agree across views. Distinguish heuristic signals and stale datasets. Profile thousands of entities on Windows. |
+| 5 | Add separately scoped infrastructure inventory and observability after authenticated transport, retention and ownership are specified. | High. Test revocation, attribution, data minimization and safe replay before enabling routes. |
+
 ## Implemented
 
 Windows desktop, domain collection, DNS address evidence, local history and comparisons, interactive globe, keyboard and context-menu tabs, command palette, evidence-based isometric infrastructure, 3D timeline playback, and JSON inspection.

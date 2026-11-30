@@ -1,5 +1,24 @@
 # Data model
 
+## Proposed canonical contract
+
+The [version 1.0 schema](../schemas/investigation.schema.json) is a Phase 0 interchange contract. The current SQLite format is described below and remains readable.
+
+| Record | Identity and semantics |
+| --- | --- |
+| Entity | Opaque ID and unique kind/key pair. Host keys use normalized A-labels, IP keys use canonical binary address identity, certificate keys use DER fingerprints, and service keys include address, transport and port. Keep labels and timestamps out of identity. |
+| Relationship | Typed directed edge between entity IDs, backed by at least one observation. Preserve confidence and distinguish present, historical and inferred evidence in the projection. |
+| Observation | One fact about an entity from a source and collector. Retain normalized value, optional safe raw value, collection time, original time when known, expiry, confidence, verification and evidence references. |
+| Evidence | Byte digest, source, capture time, media type and disposition. Embed exportable bytes as base64 or withhold with a reason. Reference local content-addressed blobs only in modes that allow it. |
+| Source | Stable provider identity, version and category, attribution, availability and optional license or dataset revision. Credentials stay out of the record. |
+| Event | Run-local sequence, event kind, time and optional collector/attempt/status. Sequence orders replay. Timestamps describe observed chronology. |
+
+Classification uses observed, measured, inferred, estimated or simulated. Provenance independently captures historical, local measurement, public registry, local calculation, public lookup or simulation. Missing source time stays unknown. A confidence score is a rule output and does not substitute for verification.
+
+Import must validate schema and format before writing, then verify unique IDs, canonical keys, reference integrity, sequence order, temporal consistency, policy metadata and embedded byte hashes. JSON Schema covers record shape, not cross-record integrity. Imported records are inert. Legacy conversion maps known facts, preserves source envelopes where exportable, records conversion gaps and leaves the original rows intact. Preserve local run IDs with collision-safe import mapping.
+
+## Current persisted run format
+
 Stored runs carry ID, domain, start time and status. Events are ordered by run ID and sequence and carry UTC time, stage, status and collector-specific data.
 
 ```json

@@ -1,0 +1,15 @@
+# Phase 0 architecture audit
+
+Baseline `9058e83` on `main`. The working tree was clean at intake. The older `6a20ecf` audit predates contextual investigation navigation.
+
+| Boundary | Reusable implementation | Gaps and risk |
+| --- | --- | --- |
+| Platform | `platform/commands/investigation.rs` assigns sequences, starts six Tokio tasks, applies 45-second deadlines and cancels unfinished tasks. | One process-local run slot. Dependency sharing is internal to the collectors. Persistence errors can leave a run unfinished. No durable retry, ownership or resume contract. |
+| Collection | `modules/domain-investigation/sources.rs` has bounded DNS, RDAP, address enrichment, same-host HTTP and HTTPS, peer leaf TLS, CT and mail evidence. Hosting and Web share an address lookup. | DNS evidence and probe address selection can differ by resolver. CT can time out. Hosting enriches a bounded subset. Technology evidence comes from headers and known resource references. No general host-service inventory or comprehensive historical coverage. |
+| Persistence | `storage/migrations/0001_initial.sql` and the storage crate retain summaries, preferences and a sequence-ordered event stream. Event writes precede IPC publication. | The run and event schema uses JSON payloads without indexed evidence relationships, retention or blobs. Startup recovery can interrupt another process sharing the profile. History and run reads are unpaginated. |
+| Events | Durable sequence supports history, timeline and replay. Frontend reconciles terminal data against SQLite. | String stages and status labels mix with provider-specific payloads. No stable source/attempt identity, cursor-based catch-up, or explicit partial coverage at the run level. |
+| React | Workspace registry, contextual investigation tabs, Zustand, inspector, history and replay are reusable. | Views depend on domain-specific projections. Old routes are persisted and need compatibility adapters during migration. |
+| Graph and rendering | Globe, logical topology and 2D/3D timeline already project real evidence. | Renderer limits bound displayed nodes only. Separate projections can interpret the same evidence differently. Large-run CPU/GPU and memory remain unmeasured. |
+| JSON explorer | Worker-backed pretty/raw serialization and clipboard/download for the existing document. | Current payload is a legacy view of the run. Export and clipboard serialize on the main thread. No canonical import or source integrity contract. |
+
+Migration hazards include ID collisions from weak normalization, ambiguous legacy timestamps, projected claims accidentally promoted to facts, privacy leaks in raw payloads and divergent old/new projections. Add an isolated projection alongside legacy reads and compare on fixed fixtures before enabling new writes. Preserve the SQLite profile path, recorded event sequences and existing workspace IDs. See the [existing domain audit](DOMAIN_INVESTIGATION_AUDIT.md) for its historical live checks and performance sample.
