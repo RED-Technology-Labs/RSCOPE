@@ -284,3 +284,17 @@ kbd { color: var(--text-secondary); font-size: 10px; border: 1px solid var(--bor
 .brand-mark { display:grid; grid-template-columns:var(--rail-width) minmax(0,1fr); justify-items:start; }
 .brand-mark svg { justify-self:center; }
 .brand-mark b { position:static; font-size:14px; letter-spacing:.08em; }
+
+/* Explicit centering for navigation and toolbar icon controls. */
+.shell:not(.expanded) .rail nav button { grid-template-columns:minmax(0,1fr); }
+.shell:not(.expanded) .rail nav .rail-label { display:none; }
+.toolbar form button.icon-button { display:grid; place-items:center; box-sizing:border-box; padding:0; gap:0; }
+.icon-button > svg,.view-tools button > svg,.rail nav button > svg { display:block; place-self:center; }
+
+.has-activity-side { grid-template-columns:minmax(0,.8fr) minmax(0,2.1fr) minmax(150px,1.25fr); }
+.activity-side-list { overflow:auto; flex:1; min-height:0; }
+.activity-side-list button { display:grid; grid-template-columns:8px minmax(0,1fr) auto; align-items:center; gap:2px 5px; width:100%; min-width:0; text-align:left; padding:4px 6px; border-bottom:1px solid var(--border-subtle); font-size:11px; }
+.activity-side-list time,.activity-side-list small { color:var(--text-secondary); font-variant-numeric:tabular-nums; }
+.activity-side-list small { grid-column:2 / -1; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.activity-side-list p { padding:7px; }
+@media(max-width:1120px) { .activity-grid.has-activity-side { grid-template-columns:minmax(0,2fr) minmax(150px,1fr); } }

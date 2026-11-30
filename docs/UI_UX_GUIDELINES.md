@@ -9,3 +9,5 @@ Use Ctrl+K for domain, IP, ASN, workspace and command search. Arrow keys select 
 Each scroll container reveals its graphite scrollbar independently while scrolling. The thumb and track fade over 240 ms after 850 ms of inactivity. A native hit area stays in place for wheel, keyboard and drag interaction. Forced-colors mode exposes the native scrollbar.
 
 Selecting an evidence row, stage, event, marker or timeline lane opens the Inspector. DNS answers show their resolver and available TTL. Logs show collector lifecycle events, while Metrics selects DNS and HTTP evidence. The timeline opens in 2D and offers a 3D toggle. Starting a new accepted investigation returns the globe to its initial view.
+
+The activity pane keeps the Events list in the center. Logs, Metrics and Timeline open their own view on the right. Replay advances the side timeline while the center keeps the recorded events.
