@@ -12,7 +12,8 @@ Read this file before editing, then read the relevant guides in [docs](docs/ARCH
 - Use Conventional Commits and push verified checkpoints when requested. Preserve unrelated work and branch history.
 - Keep authored files out of generic source directories. Put React in ui/, Tauri adapters in platform/, and reusable engines in modules/. Declare explicit Cargo target paths.
 
-## Feature screenshots
+## Feature screenshots and demos
 
 - Add new feature screenshots to `docs/screenshots/` and name each file `YYYY-MM-DD-feature-name.ext`, using the screenshot date and feature (for example, `2026-11-30-globe-view.png`).
 - For a release post on dev.to, use the newest-dated screenshots in this folder and link to their images on GitHub.
+- When a feature is fully finished, create a short, simple demo video of it in use, around 30 seconds. Screen-record the feature running, keep the file small, and save it under `docs/videos/` with a name like `YYYY-MM-DD-feature-name.mp4` (or a similarly compact video format).
