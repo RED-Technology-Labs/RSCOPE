@@ -2,7 +2,7 @@ use super::{err, sources, storage, Local, Result};
 use chrono::Utc;
 use rscope_domain::domain;
 use serde_json::{json, Value};
-use std::path::PathBuf;
+use std::{collections::HashMap, path::PathBuf, sync::Arc, time::Duration};
 use tauri::{AppHandle, Emitter, Manager};
 use tokio::{sync::watch, task::JoinSet};
 
@@ -25,8 +25,33 @@ impl Run {
             data,
         };
         storage::persist_event(&self.db, &event)?;
+        if stage == "Investigation" && status != "started" {
+            if let Ok(mut jobs) = self.app.state::<Local>().jobs.lock() {
+                jobs.remove(&self.id);
+            }
+        }
         let _ = self.app.emit("investigation", event);
         Ok(())
+    }
+}
+
+fn collector_status(stage: &str, data: &Value) -> &'static str {
+    let unavailable = match stage {
+        "DNS" | "Mail" => data["observations"].as_array().is_none_or(|rows| {
+            rows.iter().all(|row| {
+                matches!(
+                    row["outcome"].as_str(),
+                    Some("query_failed" | "resolver_error")
+                )
+            })
+        }),
+        "Web" => data["http"].get("message").is_some() && data["https"].get("message").is_some(),
+        _ => false,
+    };
+    if unavailable {
+        "unavailable"
+    } else {
+        "completed"
     }
 }
 
@@ -51,40 +76,47 @@ pub fn start(input: &str, id: &str, app: AppHandle, local: &Local) -> Result<()>
         let result = async {
             run.emit("Investigation","started",json!({"domain":name}))?;
             let mut tasks = JoinSet::new();
-            for stage in sources::STAGES {
+            let mut pending = HashMap::new();
+            let run_sources = Arc::new(sources::RunSources::default());
+            for &stage in sources::STAGES {
                 run.emit(stage,"started",Value::Null)?;
-                let (client, name) = (client.clone(), name.clone());
-                tasks.spawn(async move { (*stage, sources::collect(stage, &client, &name).await) });
+                let (client, name, run_sources) = (client.clone(), name.clone(), run_sources.clone());
+                let task = tasks.spawn(async move {
+                    tokio::time::timeout(Duration::from_secs(45), run_sources.collect(stage, &client, &name))
+                        .await.unwrap_or_else(|_| Err("Collector deadline exceeded (45 seconds).".into()))
+                });
+                pending.insert(task.id(), stage);
             }
             let mut summary = Vec::new();
             loop {
-                tokio::select! {
+                let completed = tokio::select! {
                     biased;
                     _ = cancel.changed() => {
-                        tasks.abort_all();
-                        return run.emit("Investigation","cancelled",Value::Null);
+                        tasks.shutdown().await;
+                        for stage in sources::STAGES.iter().filter(|stage| pending.values().any(|value| value == *stage)) {
+                            run.emit(stage, "cancelled", json!({"message":"Collection cancelled before evidence was recorded."}))?;
+                        }
+                        return run.emit("Investigation","cancelled",json!({"domain":name}));
                     }
-                    result = tasks.join_next() => match result {
-                        Some(Ok((stage, Ok(value)))) => {
-                            let unavailable = match stage {
-                                "DNS" | "Mail" => value["observations"].as_array().is_some_and(|rows| rows.iter().all(|row| row.get("message").is_some())),
-                                "Web" => value["http"].get("message").is_some() && value["https"].get("message").is_some(),
-                                _ => false,
-                            };
-                            let status = if unavailable { "unavailable" } else { "completed" };
-                            run.emit(stage, status, value)?;
-                            summary.push(json!({"stage":stage,"status":status,"evidence_sequence":run.sequence}));
-                        },
-                        Some(Ok((stage, Err(message)))) => {
-                            run.emit(stage,"unavailable",json!({"message":message}))?;
-                            summary.push(json!({"stage":stage,"status":"unavailable","evidence_sequence":run.sequence}));
-                        },
-                        Some(Err(error)) => run.emit("Collector","unavailable",json!({"message":error.to_string()}))?,
-                        None => break,
-                    }
-                }
+                    result = tasks.join_next_with_id() => result
+                };
+                let (id, result, task_failed) = match completed {
+                    Some(Ok((id, result))) => (id, result, false),
+                    Some(Err(error)) => (error.id(), Err(format!("Collector task failed: {error}")), true),
+                    None => break,
+                };
+                let Some(stage) = pending.remove(&id) else { continue };
+                let (status, data) = match result {
+                    Ok(data) => (collector_status(stage, &data), data),
+                    Err(message) => (if task_failed { "failed" } else { "unavailable" }, json!({"message":message})),
+                };
+                run.emit(stage, status, data)?;
+                summary.push(json!({"stage":stage,"status":status,"evidence_sequence":run.sequence}));
             }
-            run.emit("Investigation","completed",json!({"domain":name,"stages":summary}))
+            let status = if summary.iter().any(|stage| stage["status"] == "completed") { "completed" }
+                else if summary.iter().any(|stage| stage["status"] == "failed") { "failed" }
+                else { "unavailable" };
+            run.emit("Investigation",status,json!({"domain":name,"stages":summary}))
         }.await;
         if let Err(message) = result {
             let _ = run.emit("Investigation", "unavailable", json!({"message":message}));

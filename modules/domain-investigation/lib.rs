@@ -1,12 +1,16 @@
 mod sources;
-pub use sources::{collect, geo, STAGES};
+pub use sources::{geo, RunSources, STAGES};
 type Result<T> = std::result::Result<T, String>;
 fn err(e: impl std::fmt::Display) -> String {
     e.to_string()
 }
 pub fn domain(input: &str) -> Result<String> {
     let input = input.trim();
-    let name = input.strip_suffix('.').unwrap_or(input);
+    if input.is_empty() {
+        return Err("Enter a public domain name.".into());
+    }
+    let mapped = input.replace(['\u{3002}', '\u{ff0e}', '\u{ff61}'], ".");
+    let name = mapped.strip_suffix('.').unwrap_or(&mapped);
     if name.contains(['/', ':', '@', '#', '?', '\\', '%']) {
         return Err("Enter a domain name without a URL or port.".into());
     }
@@ -48,7 +52,12 @@ mod tests {
     fn domain_validation() {
         assert_eq!(domain(" EXAMPLE.COM. ").unwrap(), "example.com");
         assert_eq!(domain("b\u{00fc}cher.de").unwrap(), "xn--bcher-kva.de");
+        assert_eq!(domain("xn--bcher-kva.de").unwrap(), "xn--bcher-kva.de");
+        assert_eq!(domain("example\u{3002}com\u{ff61}").unwrap(), "example.com");
         for input in [
+            "",
+            "  ",
+            "example.com..",
             "https://example.com",
             "127.0.0.1",
             "a.local",

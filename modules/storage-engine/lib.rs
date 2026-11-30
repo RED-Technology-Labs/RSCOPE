@@ -93,9 +93,10 @@ pub fn initialize(path: &Path) -> rusqlite::Result<()> {
 pub fn persist_event(path: &Path, event: &InvestigationEvent) -> Result<()> {
     let mut db = database(path)?;
     let transaction = db.transaction().map_err(err)?;
-    transaction
+    let inserted = transaction
         .execute(
-            "INSERT INTO events VALUES (?,?,?)",
+            "INSERT INTO events SELECT ?1, ?2, ?3 WHERE EXISTS
+             (SELECT 1 FROM runs WHERE id=?1 AND status='running')",
             params![
                 event.id,
                 event.sequence,
@@ -103,6 +104,9 @@ pub fn persist_event(path: &Path, event: &InvestigationEvent) -> Result<()> {
             ],
         )
         .map_err(err)?;
+    if inserted != 1 {
+        return Err("Evidence requires an existing running investigation.".into());
+    }
     if event.stage == "Investigation" && event.status != "started" {
         transaction
             .execute(
@@ -113,4 +117,62 @@ pub fn persist_event(path: &Path, event: &InvestigationEvent) -> Result<()> {
     }
     transaction.commit().map_err(err)?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn snapshot_is_ordered_and_restart_preserves_terminal_evidence() {
+        let stamp = std::time::SystemTime::now()
+            .duration_since(std::time::UNIX_EPOCH)
+            .unwrap()
+            .as_nanos();
+        let path = std::env::temp_dir().join(format!(
+            "rscope-storage-{}-{stamp}.sqlite",
+            std::process::id()
+        ));
+        initialize(&path).unwrap();
+        let at = "2026-11-30T12:00:00Z";
+        create_run(&path, "finished", "example.com", at).unwrap();
+        assert!(create_run(&path, "finished", "other.example.com", at).is_err());
+        create_run(&path, "abandoned", "iana.org", at).unwrap();
+        for (sequence, stage, status) in [
+            (1, "Investigation", "started"),
+            (2, "DNS", "completed"),
+            (3, "Investigation", "completed"),
+        ] {
+            persist_event(
+                &path,
+                &InvestigationEvent {
+                    version: 1,
+                    id: "finished",
+                    sequence,
+                    stage,
+                    status,
+                    at: at.into(),
+                    data: json!({"source":"test fixture"}),
+                },
+            )
+            .unwrap();
+        }
+        initialize(&path).unwrap();
+        let rows = history(&path).unwrap();
+        assert!(rows
+            .iter()
+            .any(|row| row["id"] == "finished" && row["status"] == "completed"));
+        assert!(rows
+            .iter()
+            .any(|row| row["id"] == "abandoned" && row["status"] == "interrupted"));
+        let snapshot = events(&path, "finished").unwrap();
+        assert_eq!(
+            snapshot
+                .iter()
+                .map(|row| row["sequence"].as_u64().unwrap())
+                .collect::<Vec<_>>(),
+            [1, 2, 3]
+        );
+        assert_eq!(snapshot[1]["data"]["source"], "test fixture");
+        std::fs::remove_file(path).unwrap();
+    }
 }

@@ -1,7 +1,7 @@
 import type { Event, Payload } from '../core-types/model'
 
 type DnsAnswer = { type: number; data: string; TTL?: number }
-type DnsObservation = { source: string; at?: string; name: string; answers?: DnsAnswer[] }
+type DnsObservation = { source: string; at?: string; name: string; rcode?: number; answers?: DnsAnswer[] }
 export type Address = { ip: string; family: 'IPv4' | 'IPv6'; observations: { source: string; at?: string; ttl?: number; name?: string }[]; hosting?: Payload }
 
 export function investigationEvidence(events: Event[]) {
@@ -17,6 +17,7 @@ export function investigationEvidence(events: Event[]) {
     return addresses.get(ip)!
   }
   for (const row of (dns?.data?.observations ?? []) as DnsObservation[]) {
+    if (row.rcode !== undefined && row.rcode !== 0) continue
     for (const answer of row.answers ?? []) {
       if ((answer.type !== 1 && answer.type !== 28) || typeof answer.data !== 'string') continue
       address(answer.data).observations.push({ source: row.source, at: row.at ?? dns?.at, ttl: answer.TTL, name: row.name })
