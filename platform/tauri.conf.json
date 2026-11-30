@@ -31,7 +31,6 @@
   },
   "bundle": {
     "active": true,
-    "targets": ["nsis"],
     "publisher": "RED Technology Labs",
     "shortDescription": "Local-first digital infrastructure investigation",
     "resources": {
@@ -44,7 +43,9 @@
       }
     },
     "icon": [
-      "icons/icon.ico"
+      "icons/icon.png",
+      "icons/icon.ico",
+      "icons/icon.icns"
     ]
   }
 }
