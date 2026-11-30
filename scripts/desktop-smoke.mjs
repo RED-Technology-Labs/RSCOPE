@@ -68,12 +68,11 @@ async function stop() {
   }
 }
 async function click(label) {
-  const clicked = await js(`(() => {
+  await waitFor(() => js(`(() => {
     const button = [...document.querySelectorAll('button')].find(b => !b.disabled && (b.getAttribute('aria-label') === ${JSON.stringify(label)} || b.textContent.trim() === ${JSON.stringify(label)}))
     button?.click()
     return Boolean(button)
-  })()`)
-  assert(clicked, 'Missing button ' + label)
+  })()`), 'Missing button ' + label, 5_000)
 }
 async function exerciseCamera() {
   await send('Page.enable')
@@ -140,7 +139,12 @@ try {
   assert(find('DNS')?.data?.observations?.some(row => row.type === 'A' && row.answers?.length), 'Real A records missing.')
   assert(find('Registration')?.data?.record?.ldhName?.toLowerCase() === 'example.com', 'Real RDAP record missing.')
   assert(find('Web')?.data?.https?.chain?.some(row => row.status >= 200 && row.certificate?.subject), 'Real HTTPS/TLS certificate missing.')
-  console.log('Real collectors:', events.filter(e => e.status !== 'started').map(e => [e.stage, e.status]))
+  const hosts = find('Hosting')?.data?.records ?? []
+  const geoHosts = hosts.filter(h => typeof h.geo?.record?.latitude === 'number' && typeof h.geo?.record?.longitude === 'number')
+  console.log('Collector states:', events.filter(e => e.status !== 'started').map(e => [e.stage, e.status, e.data?.message].filter(Boolean)))
+  console.log('Address observations with GeoIP:', geoHosts.length)
+  if (geoHosts.length) assert(await js('document.querySelector(".scene-foot").textContent.includes("GeoIP relationships")'))
+  else assert(await js('!document.querySelector(".scene-foot").textContent.includes("GeoIP relationships")'))
   await click('Relationships')
   assert(await js('!!document.querySelector(".relationships button")'))
   await js('document.querySelector(".relationships button").click()')
@@ -155,6 +159,7 @@ try {
   assert.deepEqual(await invoke('events', JSON.stringify({ id: run.id })), events)
   await click('History')
   await click('example.com')
+  await waitFor(() => js('!!document.querySelector(".investigation .stages .completed")'), 'Stored investigation did not reopen.')
   await click('Timeline')
   await click('Replay')
   await waitFor(() => js('!!document.querySelector(".event-list button")'), 'Stored replay did not advance.')
