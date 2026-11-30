@@ -1,5 +1,5 @@
 import { TimelineWorkspace } from '../features/timeline/TimelineWorkspace'
-import { useDesktopFeedback } from '../hooks/useDesktopFeedback'
+import { ToolbarHint } from './ToolbarHint'
 import { JsonExplorer } from '../features/explorer/JsonExplorer'
 import { Infrastructure } from '../features/infrastructure/Infrastructure'
 import { CommandPalette } from '../components/CommandPalette'
@@ -58,7 +58,6 @@ export function App() {
   const [error, setError] = useState('')
   const [palette, setPalette] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
-  const hint = useDesktopFeedback()
   const evidence = investigationEvidence(events)
   const current = moduleRegistry.find(entry => entry.title === module)!
   const Workspace = current.workspace
@@ -161,7 +160,7 @@ export function App() {
           <button type="button" className="shortcut-key" aria-label="Global search" onClick={() => { setPaletteQuery(''); setPalette(true) }}><kbd>Ctrl + K</kbd></button>
           <button className="icon-button" aria-label="Investigate" disabled={!ready || !!active}><ArrowUpRight size={16}/></button>
         </form>
-        <div className="toolbar-hint" aria-live="polite"><span>{hint}</span></div>
+        <ToolbarHint/>
         <div className="layout-tools">
           {active && <button className="icon-button" aria-label="Cancel" onClick={() => { void invoke('cancel', { id: active }).catch(e => setError(String(e))) }}><Square size={15}/></button>}
           <button className="icon-button" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button>

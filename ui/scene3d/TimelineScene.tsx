@@ -32,10 +32,10 @@ function Stage({ row, length, elapsed, reduced, selected, select, parent }: Omit
   })
   function inspect(event: { stopPropagation: () => void }) { event.stopPropagation(); select(row) }
   return <group position={position}>
-    {parent && <Line points={[[dx,.1,dz],[dx - .35,.1,dz],[dx - .35,.1,0],[0,.1,0]]} color={visualColor('accent')} lineWidth={selected ? 2 : 1} transparent opacity={selected ? .7 : .22}/>}
+    {parent && <Line points={[[dx,.1,dz],[dx - .35,.1,dz],[dx - .35,.1,0],[0,.1,0]]} color={visualColor('accent')} lineWidth={selected ? 2 : 1} transparent opacity={selected ? .65 : status === 'running' ? .22 + progress * .24 : .2}/>}
     <group ref={presentation}>
       <mesh position={[width / 2,.13,0]} onClick={inspect}><boxGeometry args={[width,.24,.84]}/><meshStandardMaterial color={visualColor(selected ? 'globe-land' : 'globe-ocean')} roughness={.61} metalness={.35}/></mesh>
-      <mesh position={[width / 2,.27,0]} onClick={inspect}><boxGeometry args={[width,.065,.8]}/><meshStandardMaterial color={tone} roughness={.7}/></mesh>
+      <mesh position={[width / 2,.258,.36]} onClick={inspect}><boxGeometry args={[width,.032,.075]}/><meshStandardMaterial color={tone} roughness={.7}/></mesh>
       {status === 'running' && !reduced && <mesh ref={particle} position={[0,.39,0]}><sphereGeometry args={[.085,12,10]}/><meshBasicMaterial color={tone}/></mesh>}
     </group>
   </group>
@@ -66,7 +66,7 @@ function TimelineWorld({ labels, ...props }: Props & { labels: RefObject<HTMLDiv
   return <>
     <hemisphereLight intensity={1.2}/>
     <directionalLight position={[8,9,4]} intensity={1.7}/>
-    <gridHelper args={[42,42,visualColor('border-default'),visualColor('border-subtle')]}/>
+    <gridHelper args={[42,42,visualColor('border-default'),visualColor('border-subtle')]} material-transparent material-opacity={.28}/>
     {props.rows.filter(row => props.elapsed >= row.start).map(row => <Stage key={row.id} row={row} parent={props.rows.find(parent => parent.id === row.parent)} length={props.length} elapsed={props.elapsed} reduced={props.reduced} selected={row.id === props.selected} select={props.select}/>)}
     <OrbitControls ref={controls} makeDefault enableDamping minZoom={22} maxZoom={125} maxPolarAngle={1.46}/>
   </>

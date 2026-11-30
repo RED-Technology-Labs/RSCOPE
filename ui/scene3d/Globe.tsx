@@ -30,6 +30,7 @@ function Connection({ from, to, animate }: { from: Point; to: Point; animate: bo
 }
 
 const initial = new THREE.Vector3(4.36, 3.65, -1.64)
+const cameraOptions = { position: initial.toArray(), fov: 48 }
 type GlobeProps = { points: Point[]; selected?: Point; onSelect: (p: Point) => void; paused: boolean; reset: number; focus: number }
 function World({ points, selected, onSelect, paused, reset, focus, overlay }: GlobeProps & { overlay: RefObject<HTMLDivElement | null> }) {
   const { camera, gl } = useThree()
@@ -69,7 +70,7 @@ function World({ points, selected, onSelect, paused, reset, focus, overlay }: Gl
         <meshBasicMaterial color={globeColor(p.local ? 'land' : 'highlight')} />
       </mesh>)}
     </group>
-    <OrbitControls ref={controls} makeDefault enableDamping minDistance={2.75} maxDistance={18} />
+    <OrbitControls ref={controls} makeDefault enableDamping onStart={() => { target.current = null }} minDistance={2.75} maxDistance={18} />
   </>
 }
 
@@ -81,7 +82,7 @@ export class SceneBoundary extends Component<{ children: ReactNode }, { failed: 
 
 export function Globe(props: GlobeProps) {
   const overlay = useRef<HTMLDivElement>(null)
-  return <SceneBoundary><Canvas camera={{ position: initial.toArray(), fov: 48 }} dpr={[1, 1.75]} gl={{ antialias: true }} fallback={<div className="scene-error">WebGL is unavailable.</div>}>
+  return <SceneBoundary><Canvas camera={cameraOptions} dpr={[1, 1.75]} gl={{ antialias: true }} fallback={<div className="scene-error">WebGL is unavailable.</div>}>
     <World {...props} overlay={overlay} />
   </Canvas><div className="geographic-labels" ref={overlay} aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <span key={i} hidden/>)}</div></SceneBoundary>
 }
