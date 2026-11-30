@@ -172,16 +172,22 @@ fn public(ip: IpAddr) -> bool {
 }
 
 async fn addresses(client: &Client, name: &str) -> Result<Vec<IpAddr>> {
-    let (a, aaaa) = tokio::join!(
-        dns(client, RESOLVERS[0], name, "A"),
-        dns(client, RESOLVERS[0], name, "AAAA")
-    );
+    for &resolver in RESOLVERS {
+        let (a, aaaa) = tokio::join!(
+            dns(client, resolver, name, "A"),
+            dns(client, resolver, name, "AAAA")
+        );
+        let ips = public_answers([a, aaaa]);
+        if !ips.is_empty() {
+            return Ok(ips);
+        }
+    }
+    Err("No public address was returned by the configured recursive resolvers.".into())
+}
+
+fn public_answers(rows: impl IntoIterator<Item = Result<Value>>) -> Vec<IpAddr> {
     let mut ips = Vec::new();
-    for row in [a, aaaa]
-        .into_iter()
-        .flatten()
-        .filter(|row| row["rcode"] == 0)
-    {
+    for row in rows.into_iter().flatten().filter(|row| row["rcode"] == 0) {
         for answer in row["answers"]
             .as_array()
             .into_iter()
@@ -199,11 +205,8 @@ async fn addresses(client: &Client, name: &str) -> Result<Vec<IpAddr>> {
             }
         }
     }
-    if ips.is_empty() {
-        return Err("No public address was returned by Google Public DNS.".into());
-    }
     ips.truncate(6);
-    Ok(ips)
+    ips
 }
 
 pub async fn geo(client: &Client, ip: &str) -> Result<Value> {
@@ -246,7 +249,11 @@ fn outcome(result: Result<Value>) -> Value {
     result.unwrap_or_else(|message| json!({"message":message}))
 }
 
-async fn hosting(client: &Client, addresses: &[IpAddr], dataset: Option<&crate::geo_dataset::Dataset>) -> Result<Value> {
+async fn hosting(
+    client: &Client,
+    addresses: &[IpAddr],
+    dataset: Option<&crate::geo_dataset::Dataset>,
+) -> Result<Value> {
     let v4 = Arc::new(OnceCell::new());
     let v6 = Arc::new(OnceCell::new());
     let mut tasks = tokio::task::JoinSet::new();
@@ -279,7 +286,7 @@ async fn hosting(client: &Client, addresses: &[IpAddr], dataset: Option<&crate::
         records.push(row);
     }
     records.sort_by_key(|row| row["ip"].as_str().unwrap_or_default().to_owned());
-    Ok(json!({"source":"Google Public DNS","records":records,"limit":6}))
+    Ok(json!({"source":"Public recursive DNS","records":records,"limit":6}))
 }
 
 async fn rdap(client: &Client, name: &str) -> Result<Value> {
@@ -323,10 +330,18 @@ fn certificate(der: &[u8]) -> Option<Value> {
         .flat_map(|s| s.value.general_names.iter().map(ToString::to_string))
         .collect();
     let key = cert.public_key();
-    let dns_names: Vec<_> = cert.subject_alternative_name().ok().flatten().into_iter()
+    let dns_names: Vec<_> = cert
+        .subject_alternative_name()
+        .ok()
+        .flatten()
+        .into_iter()
         .flat_map(|extension| extension.value.general_names.iter())
-        .filter_map(|name| match name { GeneralName::DNSName(value) => Some(*value), _ => None })
-        .take(250).collect();
+        .filter_map(|name| match name {
+            GeneralName::DNSName(value) => Some(*value),
+            _ => None,
+        })
+        .take(250)
+        .collect();
     Some(
         json!({"subject":cert.subject().to_string(),"issuer":cert.issuer().to_string(),
         "sha256":crate::unified::digest(der),"verification":"verified",
@@ -508,6 +523,20 @@ async fn request(client: &Client, name: &str, initial: Url) -> Result<Value> {
             let references = resources(&html, &url);
             indicators = technologies(&references);
             row["referenced_resources"] = json!(references);
+            let doc = dom_query::Document::from(html.as_ref());
+            let generators: Vec<_> = doc
+                .select("meta[name='generator' i]")
+                .nodes()
+                .iter()
+                .take(8)
+                .filter_map(|node| node.attr("content"))
+                .filter(|value| !value.is_empty() && value.len() <= 250)
+                .map(|value| value.to_string())
+                .collect();
+            row["generators"] = json!(generators);
+            indicators.extend(crate::fingerprints::generator_indicators(
+                &row["generators"],
+            ));
         }
         indicators.extend(crate::fingerprints::header_indicators(&row["headers"]));
         for header in ["server", "x-powered-by", "via", "cf-ray", "x-vercel-id"] {
@@ -560,7 +589,10 @@ pub struct RunSources {
 }
 impl RunSources {
     pub fn with_geo_dataset(dataset: Option<crate::geo_dataset::Dataset>) -> Self {
-        Self { dataset, ..Self::default() }
+        Self {
+            dataset,
+            ..Self::default()
+        }
     }
     pub async fn collect(&self, stage: &str, client: &Client, name: &str) -> Result<Value> {
         match stage {

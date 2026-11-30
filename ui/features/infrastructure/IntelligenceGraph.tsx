@@ -1,26 +1,15 @@
-import { useEffect, useState } from 'react'
-import type { InvestigationSnapshot } from '../../../modules/core-types/investigation'
-import { storedSnapshot } from '../../services/workspace.service'
-import { inspect } from '../../stores/workspace'
+import { useState } from 'react'
+import { inspect, useWorkspace } from '../../stores/workspace'
+import { useInvestigationSnapshot } from '../investigation/useInvestigationSnapshot'
 
 export function IntelligenceGraph({ resource, revision }: { resource?: string; revision: number }) {
-  const [result, setResult] = useState<{ id: string; revision: number; snapshot?: InvestigationSnapshot; error?: string }>()
   const [term, setTerm] = useState('')
   const [kind, setKind] = useState('')
   const [source, setSource] = useState('')
-  useEffect(() => {
-    if (!resource) return
-    let current = true
-    void storedSnapshot(resource).then(snapshot => {
-      if (current) setResult({ id: resource, revision, snapshot: snapshot ?? undefined })
-    }).catch(error => {
-      if (current) setResult({ id: resource, revision, error: String(error) })
-    })
-    return () => { current = false }
-  }, [resource, revision])
-  const matches = result?.id === resource && result?.revision === revision
-  const snapshot = matches ? result?.snapshot : undefined
-  if (!snapshot) return <p className="scene-error">{!resource ? 'Open an investigation to view relationships.' : matches ? result?.error ?? 'Snapshot unavailable.' : 'Loading relationships…'}</p>
+  const selected = useWorkspace(state => state.result?.data)
+  const result = useInvestigationSnapshot(resource, revision)
+  const snapshot = result?.snapshot
+  if (!snapshot) return <p className="scene-error">{!resource ? 'Open an investigation to view relationships.' : result ? result.error ?? 'Snapshot unavailable.' : 'Loading relationships…'}</p>
   const root = snapshot.entities.find(entity => entity.id === snapshot.target.entity_id)
   const sourceObservations = new Set(snapshot.observations.filter(observation => observation.source_id === source).map(observation => observation.id))
   const relationships = snapshot.relationships.filter(edge => !source || edge.observation_ids.some(id => sourceObservations.has(id)))
@@ -51,9 +40,12 @@ export function IntelligenceGraph({ resource, revision }: { resource?: string; r
       return from && to && <line key={edge.id} x1={from.x} y1={from.y} x2={to.x} y2={to.y} vectorEffect="non-scaling-stroke"/>
     })}</svg>
     {[...layout.values()].map(({ entity, x, y }) => <button type="button" key={entity.id} title={entity.key} style={{ left: x + '%', top: y + '%' }}
+      aria-pressed={selected?.investigation_id === resource && selected?.entity_id === entity.id}
       onClick={() => inspect({ title: entity.key, data: {
         ...entity.attributes,
         kind: entity.kind,
+        entity_id: entity.id,
+        investigation_id: resource,
         observations: snapshot.observations.filter(observation => observation.entity_id === entity.id),
         relationships: snapshot.relationships.filter(edge => edge.from === entity.id || edge.to === entity.id),
       } })}>{entity.key}</button>)}

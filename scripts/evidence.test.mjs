@@ -1,6 +1,13 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
 import { investigationEvidence } from '../modules/domain-investigation/evidence.ts'
+import { addressEntityId, domainEntityId } from '../modules/core-types/entity-identity.ts'
+
+test('view identities preserve the canonical hostname and address keys', () => {
+  assert.equal(domainEntityId('Example.COM.'), 'domain:example.com')
+  assert.equal(addressEntityId('2001:0db8:0:0:0:0:0:1'), 'ip:2001:db8::1')
+  assert.equal(addressEntityId('0:0:0:0:0:ffff:c000:201'), 'ip:::ffff:192.0.2.1')
+})
 
 test('merges all IPv4 and IPv6 observations with collected hosting evidence', () => {
   const addresses = [

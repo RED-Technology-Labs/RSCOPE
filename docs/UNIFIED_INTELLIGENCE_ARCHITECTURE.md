@@ -6,6 +6,8 @@ The live adapter still owns the existing Tokio scheduler and publishes the legac
 
 The contextual 2D topology and JSON Explorer now consume this IPC snapshot. CT, allocation, registration and hosting reuse the same SQLite transaction independently of presentation.
 
+3D topology also uses the snapshot after it loads. Entity selections carry the investigation ID and canonical entity ID. Globe uses canonical IP IDs, and Timeline presents the entities attached to a recorded stage.
+
 One domain submission produces one run ID, policy snapshot, append-only event feed and evidence graph. Use existing module boundaries first. Platform adapts IPC and window events. A runtime-independent orchestrator owns job state. Domain adapters return typed evidence. Storage commits evidence and events. React reads snapshots and paginated projections and owns selection, replay and display state.
 
 ## Lifecycle

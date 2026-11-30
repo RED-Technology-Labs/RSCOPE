@@ -2,6 +2,9 @@ import { ChevronRight } from 'lucide-react'
 import { investigationEvidence } from '../../../modules/domain-investigation/evidence'
 import type { Event, Payload } from '../../../modules/core-types/model'
 import { inspect } from '../../stores/workspace'
+import type { InvestigationSnapshot } from '../../../modules/core-types/investigation'
+import { addressEntityId } from '../../../modules/core-types/entity-identity'
+import { useInvestigationSnapshot } from './useInvestigationSnapshot'
 
 export const domainViews = ['Overview', 'DNS Records', 'IP & ASN', 'Registration', 'HTTP / HTTPS', 'TLS Certificates', 'Technology', 'Subdomains', 'Mail', 'Evidence'] as const
 export type DomainView = typeof domainViews[number]
@@ -33,7 +36,9 @@ function buildView(view: Section, events: Event[]): { items: Item[]; note: strin
         const asns = address.hosting?.routing?.response?.data?.asns
         const geo = address.hosting?.geo?.record
         const context = [address.family, ...(Array.isArray(asns) ? asns.map(asn => 'AS' + asn) : []), geo?.country ? geo.country + ' (approximate)' : ''].filter(Boolean)
-        return { title: address.ip, caption: context.join(' | '), data: { ...address, geo_classification: geo ? 'estimated' : null } }
+        return { title: address.ip, caption: context.join(' | '), data: {
+          ...address, entity_id: addressEntityId(address.ip), investigation_id: events.at(-1)?.id, geo_classification: geo ? 'estimated' : null,
+        } }
       }).concat(fromStage('Hosting', 'Hosting collection').filter(item => item.data.status !== 'completed')),
       note: 'Addresses come from DNS evidence. ASN and approximate GeoIP enrichment may be unavailable.' }
     case 'HTTP / HTTPS':
@@ -81,8 +86,31 @@ function buildView(view: Section, events: Event[]): { items: Item[]; note: strin
   }
 }
 
+function discoveredNames(snapshot: InvestigationSnapshot): Item[] {
+  const sources = new Map(snapshot.sources.map(source => [source.id, source.name]))
+  const addresses = new Map(snapshot.entities.filter(entity => entity.kind === 'ip').map(entity => [entity.id, entity.key]))
+  return snapshot.entities.filter(entity => entity.kind === 'subdomain').map(entity => {
+    const relationships = snapshot.relationships.filter(edge => edge.from === entity.id || edge.to === entity.id)
+    const support = new Set(relationships.flatMap(edge => edge.observation_ids))
+    const observations = snapshot.observations.filter(observation => observation.entity_id === entity.id || support.has(observation.id))
+    const attributed = [...new Set(observations.map(observation => sources.get(observation.source_id) ?? observation.source_id))]
+    const resolved = relationships.filter(edge => edge.kind === 'resolves_to' && edge.from === entity.id).flatMap(edge => addresses.get(edge.to) ?? [])
+    return { title: entity.key, caption: attributed.join(' · '), data: {
+      ...entity.attributes, entity_id: entity.id, investigation_id: snapshot.investigation.id,
+      dns_status: resolved.length ? 'Addresses observed by a resolver' : 'No recorded address evidence',
+      addresses: resolved, sources: attributed, observations, relationships,
+    } }
+  })
+}
+
 export function DomainEvidence({ view, events }: { view: Section; events: Event[] }) {
-  const { items, note } = buildView(view, events)
+  const latest = events.at(-1)
+  const snapshot = useInvestigationSnapshot(view === 'Subdomains' ? latest?.id : undefined, latest?.sequence ?? 0)?.snapshot
+  const fallback = buildView(view, events)
+  const items = snapshot ? [...fallback.items.slice(0, 1), ...discoveredNames(snapshot)] : fallback.items
+  const note = view === 'Subdomains'
+    ? 'Names can come from CT entries, recorded DNS answers or verified TLS certificates. A certificate name alone does not establish current DNS.'
+    : fallback.note
   return <div className="domain-evidence" aria-label={view}>
     <h2>{view}</h2>
     <p>{note}</p>

@@ -6,6 +6,8 @@ Phase 0 defines the [unified architecture](UNIFIED_INTELLIGENCE_ARCHITECTURE.md)
 
 The expansion adds CT normalization, public IP allocations, a bounded rule set for web headers, and a contextual 2D snapshot graph. [Expansion coverage](audits/INTELLIGENCE_EXPANSION_FINAL_REPORT.md)
 
+The `dev` branch additionally integrates verified TLS names and recorded DNS into the hostname projection, local GeoIP import, canonical graph selection, and generator fingerprints. Public passive DNS provider integration, automated dataset acquisition and broader fingerprint coverage are pending. [Gap analysis](audits/INTELLIGENCE_EXPANSION_GAP_ANALYSIS.md)
+
 | Order | Work and dependencies | Complexity and acceptance |
 | --- | --- | --- |
 | 1 | Completed. Project DNS and Web evidence into typed fragments beside the legacy feed. Include peer TLS and existing resource-backed technology indicators. | Medium. Old runs open through the legacy path and fixed fixtures match both projections. |

@@ -64,19 +64,29 @@ async fn geo_dataset_status(local: State<'_, Local>) -> Result<Value> {
                 .unwrap_or_else(|_| json!({"state":"corrupt"})),
             Err(_) => json!({"state":"corrupt"}),
         }
-    }).await.map_err(err)
+    })
+    .await
+    .map_err(err)
 }
 
 #[tauri::command]
-async fn install_geo_dataset(document: String, sha256: String, local: State<'_, Local>) -> Result<Value> {
+async fn install_geo_dataset(
+    document: String,
+    sha256: String,
+    local: State<'_, Local>,
+) -> Result<Value> {
     let path = local.path.clone();
     tauri::async_runtime::spawn_blocking(move || {
         let dataset = sources::geo_dataset::Dataset::load(&document, &sha256)?;
         let status = dataset.status();
-        if status["state"] == "expired" { return Err("The replacement dataset has expired.".into()); }
+        if status["state"] == "expired" {
+            return Err("The replacement dataset has expired.".into());
+        }
         storage::replace_geo_dataset(&path, &document, &sha256)?;
         Ok(status)
-    }).await.map_err(err)?
+    })
+    .await
+    .map_err(err)?
 }
 
 #[tauri::command]

@@ -3,10 +3,12 @@ import { useEffect, useMemo, useState } from 'react'
 import { projectTimeline, stageAt } from '../../../modules/timeline-engine/timeline'
 import { TimelineScene } from '../../scene3d/TimelineScene'
 import { useEvidenceRun } from '../investigation/useEvidenceRun'
+import { useInvestigationSnapshot } from '../investigation/useInvestigationSnapshot'
 import { update } from '../../stores/workspace'
 
 export function TimelineWorkspace() {
-  const { events, loading, error } = useEvidenceRun()
+  const { resource, events, loading, error } = useEvidenceRun()
+  const snapshot = useInvestigationSnapshot(resource, events.at(-1)?.sequence ?? 0)?.snapshot
   const { rows, length } = useMemo(() => projectTimeline(events), [events])
   const [dimension, setDimension] = useState<2 | 3>(2)
   const [cursor, setCursor] = useState<number | null>(null)
@@ -35,6 +37,9 @@ export function TimelineWorkspace() {
   const selectedEnded = selectedRow ? elapsed >= selectedRow.end : false
   useEffect(() => {
     if (!selectedRow) return
+    const ids = selectedEnded ? snapshot?.events.find(event => event.sequence === selectedRow.last.sequence)?.observation_ids : undefined
+    const support = new Set(ids)
+    const entities = new Set(snapshot?.observations.filter(observation => support.has(observation.id)).map(observation => observation.entity_id))
     update({ result: { title: selectedRow.stage, data: {
       status: selectedStatus,
       started: selectedStatus === 'pending' ? null : selectedRow.started.at,
@@ -42,8 +47,9 @@ export function TimelineWorkspace() {
       duration_ms: selectedEnded ? selectedRow.duration : null,
       relationship: selectedRow.parent !== undefined ? 'Child of investigation run' : null,
       evidence: selectedStatus === 'pending' ? null : selectedEnded ? selectedRow.last.data : selectedRow.started.data,
+      canonical_entities: snapshot?.entities.filter(entity => entities.has(entity.id)) ?? [],
     } } })
-  }, [selectedRow, selectedStatus, selectedEnded])
+  }, [selectedRow, selectedStatus, selectedEnded, snapshot])
   function select(id: number) { setSelected(id); update({ inspectorOpen: true }) }
   return <section className="scene infrastructure timeline-scene">
     <div className="scene-title"><Waypoints size={16}/> {dimension}D Timeline</div>

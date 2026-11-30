@@ -6,6 +6,8 @@ The [version 1.0 schema](../schemas/investigation.schema.json) defines the inter
 
 The expansion projects CT names as historical observations, RDAP domain and address allocations as registry evidence, and approximate GeoIP as estimated. RIPEstat contributes observed prefix and origin relationships. The JSON Explorer can open the existing referenced snapshot format.
 
+Hostname identity uses `domain:<normalized name>` across roots and subdomains. A subdomain's role is represented by its kind within the current run. Saved legacy `subdomain:` IDs and attached edges are normalized when constructing a snapshot.
+
 | Record | Identity and semantics |
 | --- | --- |
 | Entity | Opaque ID and unique kind/key pair. Host keys use normalized A-labels, IP keys use canonical binary address identity, certificate keys use DER fingerprints, and service keys include address, transport and port. Keep labels and timestamps out of identity. |

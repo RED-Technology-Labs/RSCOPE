@@ -1,4 +1,5 @@
 import { ProductSidebar } from '../components/ProductSidebar'
+import { GeoDatasetSettings } from '../features/investigation/GeoDatasetSettings'
 import { version } from '../../package.json'
 import { investigationViews } from '../app/product-navigation'
 import { TimelineWorkspace } from '../features/timeline/TimelineWorkspace'
@@ -38,7 +39,7 @@ const moduleRegistry: Module[] = [
   { title: 'JSON', workspace: JsonExplorer, inspector: Inspector },
 ]
 function Settings({ prefs, change }: ContentProps) {
-  return <section className="page"><h1>Settings</h1><label className="setting"><input type="checkbox" checked={prefs.geo} onChange={e => change({ geo: e.target.checked })}/> Look up approximate public-IP location at startup</label><p>Uses ipwho.is. The lookup does not ask for device location.</p></section>
+  return <section className="page"><h1>Settings</h1><label className="setting"><input type="checkbox" checked={prefs.geo} onChange={e => change({ geo: e.target.checked })}/> Look up approximate public-IP location at startup</label><p>Uses ipwho.is. The lookup does not ask for device location.</p><GeoDatasetSettings/></section>
 }
 
 export function App() {
