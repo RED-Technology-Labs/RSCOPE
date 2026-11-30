@@ -138,3 +138,21 @@ kbd { color: var(--text-secondary); font-size: 10px; border: 1px solid var(--bor
 .topology-nodes { position: absolute; bottom: 36px; left: 12px; right: 12px; z-index: 4; display:flex; gap:5px; overflow:auto; scrollbar-width:thin; }
 .topology-nodes button, .device-label { padding: 3px 6px; border-radius: 4px; border: 1px solid var(--border-subtle); white-space: nowrap; background: var(--surface-1); color: var(--text-secondary); }
 .topology-nodes button[aria-pressed=true], .device-label.selected { border-color: var(--accent); color: var(--text-primary); }
+
+.json-view { height: 100%; overflow: hidden; display:flex; flex-direction:column; padding: 14px; gap:8px; background: var(--background); }
+.json-view header { display:flex; align-items:center; gap:12px; color:var(--text-secondary); }
+.json-view h1 { margin:0; color:var(--text-primary); }
+.json-tools { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
+.json-tools button,.json-tools input,.json-tools select,.json-more { padding:4px 8px; background:var(--surface-1); border:1px solid var(--border-default); border-radius:4px; }
+.json-tools button[aria-pressed=true] { background:var(--surface-hover); }
+.json-modes { display:flex; gap:2px; }
+.json-tree,.json-raw { flex:1; overflow:auto; min-height:0; border:1px solid var(--border-subtle); border-radius:4px; background:var(--background-deep); font:12px/1.6 Consolas,monospace; }
+.json-raw { resize:none; padding:9px; }
+.json-row { display:flex; align-items:baseline; gap:5px; border-bottom:1px solid var(--surface-1); }
+.json-row button { text-align:left; padding:2px 4px; }
+.json-value { min-width:0; overflow-wrap:anywhere; }
+.json-value span { color:var(--text-secondary); }
+.json-value[aria-pressed=true] { background:var(--surface-hover); }
+.json-value code[data-type=string] { color:var(--accent); }
+.json-value code[data-type=number],.json-value code[data-type=boolean] { color:var(--globe-highlight); font-weight:700; }
+.json-more,.json-tree>p { margin:8px; }
