@@ -67,19 +67,20 @@ function geography() {
 function Connection({ from, to, animate }: { from: Point; to: Point; animate: boolean }) {
   const particle = useRef<THREE.Mesh>(null)
   const curve = useMemo(() => {
-    const a = cartesian(from.latitude, from.longitude)
-    const b = cartesian(to.latitude, to.longitude)
-    const center = a.clone().add(b)
-    if (center.length() < 0.001) center.set(0, 1, 0)
-    center.normalize().multiplyScalar(2.25 + a.distanceTo(b) * .35)
-    return new THREE.QuadraticBezierCurve3(a, center, b)
+    const a = cartesian(from.latitude, from.longitude, 1)
+    const b = cartesian(to.latitude, to.longitude, 1)
+    const turn = new THREE.Quaternion().setFromUnitVectors(a, b)
+    const identity = new THREE.Quaternion()
+    const height = .12 + a.distanceTo(b) * .42
+    return (t: number) => a.clone().applyQuaternion(identity.clone().slerp(turn, t)).multiplyScalar(2.1 + height * Math.sin(Math.PI * t))
   }, [from, to])
 
 
-  useFrame(({ clock }) => particle.current?.position.copy(curve.getPoint(animate ? (clock.elapsedTime * .38) % 1 : .5)))
+  const segments = useMemo(() => new Float32Array(Array.from({ length: 48 }, (_, i) => [...curve(i / 48).toArray(), ...curve((i + 1) / 48).toArray()]).flat()), [curve])
+  useFrame(({ clock }) => particle.current?.position.copy(curve(animate ? (clock.elapsedTime * .38) % 1 : .5)))
   return <>
     <lineSegments>
-      <bufferGeometry><bufferAttribute attach="attributes-position" args={[new Float32Array(curve.getPoints(48).slice(1).flatMap((v, i) => [...curve.getPoint(i / 48).toArray(), ...v.toArray()])), 3]} /></bufferGeometry>
+      <bufferGeometry><bufferAttribute attach="attributes-position" args={[segments, 3]} /></bufferGeometry>
       <lineBasicMaterial color="#a5afaa" transparent opacity={.62} />
     </lineSegments>
     <mesh ref={particle}><sphereGeometry args={[.025, 10, 10]} /><meshBasicMaterial color="#d7dfdb" /></mesh>
@@ -114,7 +115,7 @@ function World({ points, selected, onSelect, paused, reset, focus }: { points: P
     <directionalLight position={[-3, 5, 6]} intensity={2.6} />
     <directionalLight position={[5, 1, -4]} intensity={1.25} color="#d9dfe1" />
     <group ref={world}>
-      <mesh rotation={[0, Math.PI, 0]}>
+      <mesh>
         <sphereGeometry args={[2.1, 96, 64]} />
         <meshStandardMaterial map={texture} bumpMap={texture} bumpScale={.027} roughness={.77} metalness={.34} />
       </mesh>
@@ -140,4 +141,5 @@ export function Globe(props: Parameters<typeof World>[0]) {
     <World {...props} />
   </Canvas></SceneBoundary>
 }
+
 
