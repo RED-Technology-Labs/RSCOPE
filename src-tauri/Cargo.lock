@@ -736,6 +736,7 @@ dependencies = [
  "cssparser",
  "foldhash",
  "html5ever",
+ "memchr",
  "precomputed-hash",
  "selectors",
  "tendril",
@@ -2841,6 +2842,7 @@ name = "rscope"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "dom_query",
  "reqwest 0.12.28",
  "rusqlite",
  "serde",

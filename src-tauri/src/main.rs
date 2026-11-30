@@ -31,7 +31,8 @@ fn database(path: &PathBuf) -> Result<Connection> {
     Ok(db)
 }
 fn domain(input: &str) -> Result<String> {
-    let name = input.trim().trim_end_matches('.');
+    let input = input.trim();
+    let name = input.strip_suffix('.').unwrap_or(input);
     if name.contains(['/', ':', '@', '#', '?', '\\', '%']) {
         return Err("Enter a domain name without a URL or port.".into());
     }
@@ -192,6 +193,7 @@ fn investigate(input: String, id: String, app: AppHandle, local: State<Local>) -
                 let (client, name) = (client.clone(), name.clone());
                 tasks.spawn(async move { (*stage, sources::collect(stage, &client, &name).await) });
             }
+            let mut summary = Vec::new();
             loop {
                 tokio::select! {
                     biased;
@@ -200,14 +202,26 @@ fn investigate(input: String, id: String, app: AppHandle, local: State<Local>) -
                         return run.emit("Investigation","cancelled",Value::Null);
                     }
                     result = tasks.join_next() => match result {
-                        Some(Ok((stage, Ok(value)))) => run.emit(stage,"completed",value)?,
-                        Some(Ok((stage, Err(message)))) => run.emit(stage,"unavailable",json!({"message":message}))?,
+                        Some(Ok((stage, Ok(value)))) => {
+                            let unavailable = match stage {
+                                "DNS" | "Mail" => value["observations"].as_array().is_some_and(|rows| rows.iter().all(|row| row.get("message").is_some())),
+                                "Web" => value["http"].get("message").is_some() && value["https"].get("message").is_some(),
+                                _ => false,
+                            };
+                            let status = if unavailable { "unavailable" } else { "completed" };
+                            run.emit(stage, status, value)?;
+                            summary.push(json!({"stage":stage,"status":status,"evidence_sequence":run.sequence}));
+                        },
+                        Some(Ok((stage, Err(message)))) => {
+                            run.emit(stage,"unavailable",json!({"message":message}))?;
+                            summary.push(json!({"stage":stage,"status":"unavailable","evidence_sequence":run.sequence}));
+                        },
                         Some(Err(error)) => run.emit("Collector","unavailable",json!({"message":error.to_string()}))?,
                         None => break,
                     }
                 }
             }
-            run.emit("Investigation","completed",Value::Null)
+            run.emit("Investigation","completed",json!({"domain":name,"stages":summary}))
         }.await;
         if let Err(message) = result {
             let _ = run.emit("Investigation", "unavailable", json!({"message":message}));
@@ -244,7 +258,7 @@ mod tests {
     #[test]
     fn domain_validation() {
         assert_eq!(domain(" EXAMPLE.COM. ").unwrap(), "example.com");
-        assert_eq!(domain("bücher.de").unwrap(), "xn--bcher-kva.de");
+        assert_eq!(domain("bÃ¼cher.de").unwrap(), "xn--bcher-kva.de");
         for input in [
             "https://example.com",
             "127.0.0.1",

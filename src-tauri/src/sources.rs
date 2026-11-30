@@ -62,7 +62,7 @@ async fn dns(client: &Client, resolver: (&str, &str), name: &str, kind: &str) ->
     }
     let data: Value = serde_json::from_slice(&body).map_err(err)?;
     Ok(
-        json!({"source":resolver.0,"method":"DNS over HTTPS","name":name,"type":kind,"elapsed_ms":started.elapsed().as_millis(),
+        json!({"source":resolver.0,"method":"DNS over HTTPS","name":name,"type":kind,"elapsed_ms":started.elapsed().as_millis(),"at":chrono::Utc::now().to_rfc3339(),
         "rcode":data["Status"],"authenticated":data["AD"],"answers":data["Answer"].as_array().cloned().unwrap_or_default()}),
     )
 }
@@ -253,6 +253,39 @@ fn certificate(der: &[u8]) -> Option<Value> {
     )
 }
 
+fn resources(html: &str, base: &Url) -> Vec<Value> {
+    let doc = dom_query::Document::from(html);
+    let mut output = Vec::new();
+    let mut seen = std::collections::HashSet::new();
+    for (selector, attribute, kind) in [
+        ("link[rel~=canonical][href]", "href", "canonical"),
+        ("link[rel~=icon][href]", "href", "favicon"),
+        ("link[rel~=stylesheet][href]", "href", "stylesheet"),
+        ("script[src]", "src", "script"),
+        ("img[src]", "src", "image"),
+        ("a[href]", "href", "link"),
+    ] {
+        for node in doc.select(selector).nodes().iter().take(32) {
+            let Some(mut target) = node.attr(attribute).and_then(|raw| base.join(&raw).ok()) else {
+                continue;
+            };
+            if !matches!(target.scheme(), "https" | "http")
+                || !target.username().is_empty()
+                || target.password().is_some()
+            {
+                continue;
+            }
+            target.set_fragment(None);
+            target.set_query(None);
+            if seen.insert((kind, target.to_string())) {
+                output.push(json!({"type":kind,"url":target.as_str(),"same_origin":target.origin()==base.origin(),
+                    "source":base.as_str(),"method":"Referenced by sampled HTML"}));
+            }
+        }
+    }
+    output
+}
+
 async fn request(client: &Client, name: &str, initial: Url) -> Result<Value> {
     let mut url = initial;
     let mut chain = Vec::new();
@@ -320,6 +353,18 @@ async fn request(client: &Client, name: &str, initial: Url) -> Result<Value> {
         row["truncated"] = json!(truncated);
         row["elapsed_ms"] = json!(started.elapsed().as_millis());
         let html = String::from_utf8_lossy(&body);
+        if row["headers"]["content-type"]
+            .as_array()
+            .into_iter()
+            .flatten()
+            .any(|value| {
+                value
+                    .as_str()
+                    .is_some_and(|value| value.starts_with("text/html"))
+            })
+        {
+            row["referenced_resources"] = json!(resources(&html, &url));
+        }
         let mut indicators = Vec::new();
         for (product, needle) in [
             ("WordPress", "/wp-content/"),
@@ -424,9 +469,16 @@ pub async fn collect(stage: &str, client: &Client, name: &str) -> Result<Value> 
                     }
                 }
             }
+            let names: std::collections::BTreeMap<_, _> = entries.into_iter().take(250).collect();
+            let jobs = names
+                .keys()
+                .take(8)
+                .flat_map(|name| ["A", "AAAA"].map(|kind| (RESOLVERS[0], name.clone(), kind)))
+                .collect();
+            let resolution = queries(client, jobs).await;
             Ok(
-                json!({"source":"crt.sh","method":"Certificate Transparency search","names":entries.into_iter().take(250).collect::<std::collections::BTreeMap<_,_>>(),
-                "limitation":"Up to 250 names. Certificate issuance does not establish current DNS resolution."}),
+                json!({"source":"crt.sh","method":"Certificate Transparency search","names":names,
+                "resolution":resolution,"limitation":"Up to 250 names, with DNS resolution attempted for the first eight names."}),
             )
         }
         _ => Err("Unknown collector".into()),
@@ -436,6 +488,23 @@ pub async fn collect(stage: &str, client: &Client, name: &str) -> Result<Value> 
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn extracts_only_public_web_references() {
+        let base = Url::parse("https://example.com/page").unwrap();
+        let html = r#"<link rel="canonical" href="/original"><a href="/other?q=private#tag">Page</a><img src="javascript:alert(1)"><script src="https://static.example.org/main.js"></script>"#;
+        let result = resources(html, &base);
+        assert_eq!(result.len(), 3);
+        assert!(result.iter().any(
+            |item| item["type"] == "canonical" && item["url"] == "https://example.com/original"
+        ));
+        assert!(result
+            .iter()
+            .any(|item| item["type"] == "link" && item["url"] == "https://example.com/other"));
+        assert!(result
+            .iter()
+            .any(|item| item["type"] == "script" && item["same_origin"] == false));
+    }
+
     #[test]
     fn addresses_and_reverse_dns() {
         for ip in [
