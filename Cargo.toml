@@ -1,0 +1,4 @@
+[workspace]
+members = ["platform", "modules/domain-investigation", "modules/storage-engine"]
+default-members = ["platform"]
+resolver = "2"

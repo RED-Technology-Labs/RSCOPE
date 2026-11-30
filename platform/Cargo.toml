@@ -1,0 +1,26 @@
+[package]
+name = "rscope"
+version = "0.1.0"
+edition = "2021"
+build = "build.rs"
+autobins = false
+
+[[bin]]
+name = "rscope"
+path = "main.rs"
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+[dependencies]
+rscope-domain = { path = "../modules/domain-investigation" }
+rscope-storage = { path = "../modules/storage-engine" }
+tauri = { version = "2", features = [] }
+serde = {version="1",features= ["derive"] }
+serde_json = "1"
+tokio = {version="1",features= ["time", "sync", "macros"] }
+reqwest = {version="0.12",default-features=false,features= ["rustls-tls", "json"] }
+rusqlite = {version="0.32",features= ["bundled"] }
+chrono = {version="0.4",features= ["serde"] }
+uuid = {version="1",features= ["v4"] }
+
+[features]
+custom-protocol = ["tauri/custom-protocol"]

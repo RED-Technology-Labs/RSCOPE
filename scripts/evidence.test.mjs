@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict'
 import test from 'node:test'
-import { investigationEvidence } from '../src/features/investigation/evidence.ts'
+import { investigationEvidence } from '../modules/domain-investigation/evidence.ts'
 
 test('merges all IPv4 and IPv6 observations with collected hosting evidence', () => {
   const addresses = [

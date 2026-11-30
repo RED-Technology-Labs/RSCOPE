@@ -31,10 +31,10 @@ To build and start a standalone desktop executable with the frontend embedded:
 
 ```powershell
 npm run tauri -- build --debug --no-bundle
-Start-Process .\src-tauri\target\debug\rscope.exe
+Start-Process .\target\debug\rscope.exe
 ```
 
-For an optimized executable, omit `--debug` and use `src-tauri\target\release\rscope.exe`. Windows is the supported test platform. The app uses Tauri cross-platform APIs, but Linux packaging and execution need separate verification.
+For an optimized executable, omit `--debug` and use `target\release\rscope.exe`. Windows is the supported test platform. The app uses Tauri cross-platform APIs, but Linux packaging and execution need separate verification.
 
 ## Investigate a domain
 
@@ -42,7 +42,7 @@ Enter a hostname such as `example.com` in the toolbar. Open any completed stage 
 
 ## Architecture
 
-- React, TypeScript, Vite, Tailwind CSS and Zustand implement the desktop shell. The module registry in `src/App.tsx` connects navigation to workspace, inspector and activity components. Future modules are marked Planned.
+- React, TypeScript, Vite, Tailwind CSS and Zustand implement the desktop shell. The module registry in `ui/layout/App.tsx` connects navigation to workspace, inspector and activity components. Future modules are marked Planned.
 - Three.js, React Three Fiber and Drei render the globe, camera controls and geographic relationships. Land geometry comes from the bundled Natural Earth world-atlas dataset. GeoIP markers identify approximate public-IP locations. Arcs illustrate relationships and carry no network-path measurement.
 - Tauri 2 exposes typed command boundaries to the Rust core. Collectors run concurrently with request limits, timeouts and cancellation. Each committed event is emitted to the frontend with a run ID, sequence and UTC timestamp.
 - SQLite stores the event stream, run summaries and preferences in the Tauri app-local data directory under `com.rscope.desktop`. Schema versioning uses SQLite `user_version`. Event streams serve as investigation snapshots. No accounts, API keys or remote database are required.
@@ -67,7 +67,7 @@ Current gaps include WHOIS fallback, third-party history, reputation feeds, acti
 ```powershell
 npm run build
 node --test scripts/evidence.test.mjs
-cargo test --manifest-path src-tauri/Cargo.toml
+cargo test --workspace
 npm run tauri -- build --debug --no-bundle
 node scripts/desktop-smoke.mjs
 ```

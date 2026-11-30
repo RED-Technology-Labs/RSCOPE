@@ -1,26 +1,26 @@
-﻿# Folder structure
+# Repository structure
 
 ```text
-src/
-  app/                      Workspace identity and IPC-backed navigation
-  features/
-    explorer/               JSON tree and serialization worker
-    history/                Saved runs and snapshot comparison
-    infrastructure/         Evidence-to-topology projection and workspace
-    investigation/           Live stages, evidence projection and activity
-  scene3d/                   Globe, vector boundaries, offline labels, isometric scene
-  ui/                        Shared workspace controls and theme
-src-tauri/
-  src/
-    main.rs                  Desktop setup and thin IPC commands
-    investigation.rs         Run orchestration and publication
-    sources.rs               Network collectors
-    storage.rs               SQLite schema and evidence persistence
-  capabilities/              Desktop IPC permissions
-  icons/                     Windows icon
-scripts/                     Evidence tests and desktop smoke checks
-docs/                        Engineering and product guides
-  decisions/                 Architecture decision records
+ui/                           Vite root and React entry point
+  app/                       Tab types and identity
+  components/                Reusable interface controls
+  features/                  Investigation, infrastructure, history and JSON views
+  layout/                    Desktop shell and workspace composition
+  scene3d/                   React Three Fiber renderers
+  services/                  Workspace and IPC operations
+  stores/                    Zustand workspace state
+  styles/                    Theme and shared styling
+platform/                    Tauri manifest, capabilities and explicit binary entry
+  commands/                  Investigation orchestration and event dispatch
+modules/
+  core-types/                Shared TypeScript evidence contract
+  domain-investigation/      Rust collectors and TypeScript evidence projection
+  globe-engine/              Geography functions and GeoIP projection
+  infrastructure-engine/     Logical topology projection
+  storage-engine/            SQLite and schema initialization
+assets/geography/            Offline place labels
+scripts/                     Tauri wrapper and automated checks
+docs/                        Engineering guides, decisions and design screenshots
 ```
 
-Keep npm and Tauri entry points at the repository root while they serve one application. Add workspace packages and Rust crates when separate consumers justify the boundaries.
+The root Cargo workspace shares one lockfile. Vite serves ui/ and writes dist/ at the repository root. The npm wrapper runs the Tauri CLI in platform/. Add directories when they have a working responsibility.

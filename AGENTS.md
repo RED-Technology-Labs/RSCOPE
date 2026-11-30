@@ -1,4 +1,4 @@
-﻿# RSCOPE agent instructions
+# RSCOPE agent instructions
 
 Read this file before editing, then read the relevant guides in [docs](docs/ARCHITECTURE.md).
 
@@ -10,3 +10,4 @@ Read this file before editing, then read the relevant guides in [docs](docs/ARCH
 - Treat input, network data and stored evidence as untrusted. Keep credentials, private evidence and databases out of Git. Preserve public-address checks and request limits.
 - Run relevant builds and tests, document behavior and architecture changes, and report verification accurately.
 - Use Conventional Commits and push verified checkpoints when requested. Preserve unrelated work and branch history.
+- Keep authored files out of generic source directories. Put React in ui/, Tauri adapters in platform/, and reusable engines in modules/. Declare explicit Cargo target paths.

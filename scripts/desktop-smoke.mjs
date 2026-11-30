@@ -7,7 +7,7 @@ import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 
-const executable = process.argv[2] ?? 'src-tauri/target/debug/rscope.exe'
+const executable = process.argv[2] ?? 'target/debug/rscope.exe'
 const profile = await mkdtemp(join(tmpdir(), 'rscope-smoke-'))
 const portServer = createServer().listen(0, '127.0.0.1')
 await once(portServer, 'listening')

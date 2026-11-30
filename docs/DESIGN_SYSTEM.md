@@ -4,7 +4,7 @@ Use deep charcoal for application chrome, graphite for panel hierarchy and metal
 
 The approved interface uses a compact tab/search row, entity header, scene, inspector and activity. The approved globe uses broad soft lighting and dark relief. The four supplied images were reviewed in chat. Their separately named PNG files are absent from the repository.
 
-The canonical values live in [theme.css](../src/ui/theme.css).
+The canonical values live in [theme.css](../ui/styles/theme.css).
 
 ```css
 :root {

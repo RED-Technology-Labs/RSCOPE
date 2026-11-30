@@ -1,7 +1,8 @@
 node_modules/
 dist/
 target/
-src-tauri/gen/
+platform/gen/
+storage/local-data/
 *.db*
 *.sqlite*
 .env*
