@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict'
+import { createHash } from 'node:crypto'
 import { spawn } from 'node:child_process'
 import { mkdtemp, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
@@ -61,7 +62,7 @@ async function start() {
     if (message.error) waiter.reject(new Error(message.error.message))
     else waiter.resolve(message.result)
   })
-  await waitFor(() => js('!!document.querySelector(".toolbar form button:not(:disabled)")'), 'Toolbar did not initialize.')
+  await waitFor(() => js('!!document.querySelector(".toolbar form .icon-button:not(:disabled)")'), 'Toolbar did not initialize.')
 }
 async function stop() {
   socket?.close()
@@ -80,23 +81,28 @@ async function click(label) {
 }
 async function exerciseCamera() {
   await send('Page.enable')
+  await waitFor(() => js('document.querySelector("canvas")?.getBoundingClientRect().width > 420'), 'Globe viewport did not lay out.')
+  await delay(450)
   const bounds = await js(`(() => {
     const rect = document.querySelector('canvas').getBoundingClientRect()
     return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2, width: rect.width, height: rect.height }
   })()`)
   const { x, y } = bounds
   const clip = { x: x - 65, y: y - 65, width: 130, height: 130, scale: 1 }
-  const image = async () => (await send('Page.captureScreenshot', { format: 'png', clip })).data
+  const image = async () => createHash('sha256').update((await send('Page.captureScreenshot', { format: 'png', clip })).data).digest('hex')
   const before = await image()
+  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x, y, button: 'none', buttons: 0 })
   await send('Input.dispatchMouseEvent', { type: 'mousePressed', x, y, button: 'left', buttons: 1, clickCount: 1 })
-  await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + 85, y: y + 24, button: 'left', buttons: 1 })
-  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + 85, y: y + 24, button: 'left', buttons: 0, clickCount: 1 })
-  await delay(350)
-  assert.notEqual(await image(), before, 'Dragging did not change the rendered camera view.')
+  for (let i = 1; i <= 5; i++) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseMoved', x: x + i * 17, y: y + i * 5, button: 'left', buttons: 1 })
+    await delay(40)
+  }
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', x: x + 85, y: y + 25, button: 'left', buttons: 0, clickCount: 1 })
+  await waitFor(async () => await image() !== before, 'Dragging did not change the rendered camera view.', 5_000)
+  await delay(500)
   const afterOrbit = await image()
   await send('Input.dispatchMouseEvent', { type: 'mouseWheel', x, y, deltaX: 0, deltaY: -210 })
-  await delay(350)
-  assert.notEqual(await image(), afterOrbit, 'Zooming did not change the rendered camera view.')
+  await waitFor(async () => await image() !== afterOrbit, 'Zooming did not change the rendered camera view.', 5_000)
   await click('Reset camera')
 }
 async function screenshot(name) {
@@ -161,9 +167,16 @@ try {
   await waitFor(() => js('!document.querySelector(".command-palette[open]")'), 'Escape did not close global search.')
   assert(await js('document.querySelector(".domain-meta").textContent.includes("Search for a public domain")'))
 
+  const sidebarWidth = await js('document.querySelector(".rail").offsetWidth')
   await click('Toggle navigation')
-  assert(await js('document.querySelector(".shell").classList.contains("expanded")'))
+  await waitFor(() => js('document.querySelector(".rail").offsetWidth !== ' + sidebarWidth), 'Sidebar did not animate its width.')
+  await delay(250)
   await click('Toggle navigation')
+  await waitFor(() => js('document.querySelector(".rail").offsetWidth === ' + sidebarWidth), 'Sidebar did not restore its width.')
+  assert(await js('parseFloat(getComputedStyle(document.querySelector(".shell")).transitionDuration) > 0'))
+  await js(`document.querySelector('.rail nav button[aria-label="Investigation"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`)
+  await waitFor(() => js('document.querySelector(".toolbar-hint").textContent === "Investigation"'), 'Toolbar did not display the hovered action.')
+  assert(await js(`!document.querySelector('.rail nav button[aria-label="Investigation"]').textContent.trim()`))
   await click('Toggle inspector')
   assert(await js('!document.querySelector(".inspector")'))
   await click('Toggle inspector')
@@ -218,6 +231,19 @@ try {
   await click('Raw')
   await waitFor(() => js('document.querySelector(".json-raw")?.value.startsWith("[{")'), 'Raw JSON was unavailable.')
   await click('Close JSON')
+  await click('Investigation')
+  await js('document.querySelector(".event-list").scrollTop = 45')
+  await waitFor(() => js('document.querySelector(".event-list").dataset.scrolling === "true"'), 'Scrolling did not reveal the scrollbar.')
+  await waitFor(() => js('!document.querySelector(".event-list").hasAttribute("data-scrolling")'), 'Scrollbar did not hide after idle.')
+  await click('3D Timeline')
+  await waitFor(() => js('document.querySelectorAll(".timeline-scene .device-labels span:not([hidden])").length >= 3'), '3D timeline did not render recorded stages.')
+  await js(`[...document.querySelectorAll('.timeline-scene .topology-nodes button')].find(b => b.textContent === 'DNS').click()`)
+  await waitFor(() => js('document.querySelector(".inspection")?.textContent.includes("duration ms")'), 'Timeline selection did not expose recorded timing.')
+  await screenshot('timeline')
+  await click('Focus timeline stage')
+  await click('Replay 3D timeline')
+  await waitFor(() => js('Number(document.querySelector(".timeline-transport input").value) < Number(document.querySelector(".timeline-transport input").max)'), 'Replay did not reset the playhead.')
+  await click('Close 3D Timeline')
   await click('Investigation')
   await click('Relationships')
   assert(await js('!!document.querySelector(".relationships button")'))
