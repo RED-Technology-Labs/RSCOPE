@@ -24,7 +24,7 @@ import { defaultTab, restoreTabs, type WorkspaceTab } from '../app/workspace.typ
 import { Inspector } from '../components/Inspector'
 import { go, loadHistory } from '../services/workspace.service'
 import type { Event, Payload } from '../../modules/core-types/model'
-import { update, useWorkspace } from '../stores/workspace'
+import { inspect, update, useWorkspace } from '../stores/workspace'
 
 type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string; recent: string[]; lastRunId: string }
 const defaults: Preferences = { geo: true, expanded: true, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id, recent: [], lastRunId: '' }
@@ -50,7 +50,7 @@ function Settings({ prefs, change }: ContentProps) {
 }
 
 export function App() {
-  const { module, tabs, tabId, active, events, runs, id } = useWorkspace()
+  const { module, tabs, tabId, active, events, runs, id, inspectorOpen } = useWorkspace()
   const [prefs, setPrefs] = useState(defaults)
   const [loaded, setLoaded] = useState(false)
   const [ready, setReady] = useState(false)
@@ -82,7 +82,7 @@ export function App() {
       const restored = restoreTabs(next.tabs, allowed)
       const selected = restored.find(t => t.id === saved.tabId) ?? restored.find(t => t.title === saved.module) ?? restored[0] ?? defaultTab
       setPrefs(next)
-      update({ tabs: restored.length ? restored : [defaultTab], module: selected.title, tabId: selected.id })
+      update({ inspectorOpen: next.inspector, tabs: restored.length ? restored : [defaultTab], module: selected.title, tabId: selected.id })
       if (next.lastRunId) {
         void stored(next.lastRunId).then(events => {
           if (alive && !useWorkspace.getState().id && events.length) update({ id: next.lastRunId, events })
@@ -95,9 +95,9 @@ export function App() {
   }, [])
   useEffect(() => {
     if (!loaded) return
-    const timeout = setTimeout(() => { void invoke('preferences', { value: { ...prefs, tabs, module, tabId, lastRunId: id || prefs.lastRunId } }).catch(e => setError(String(e))) }, 200)
+    const timeout = setTimeout(() => { void invoke('preferences', { value: { ...prefs, inspector: inspectorOpen, tabs, module, tabId, lastRunId: id || prefs.lastRunId } }).catch(e => setError(String(e))) }, 200)
     return () => clearTimeout(timeout)
-  }, [loaded, prefs, tabs, module, tabId, id])
+  }, [loaded, prefs, tabs, module, tabId, id, inspectorOpen])
   useEffect(() => {
     if (!loaded) return
     let alive = true
@@ -127,6 +127,7 @@ export function App() {
     setError('')
     try {
       await invoke('investigate', { input: value, id })
+      update(state => ({ cameraReset: state.cameraReset + 1 }))
       change({ recent: [value, ...prefs.recent.filter(item => item !== value)].slice(0, 5) })
       go('Investigation')
     } catch (e) {
@@ -143,12 +144,11 @@ export function App() {
       inspect={(type, value) => {
         const match = evidence.addresses.filter(a => type === 'IP' ? a.ip === value : (a.hosting?.routing?.response?.data?.asns ?? []).some((asn: unknown) => 'AS' + asn === value))
         if (!Details) go('Investigation')
-        change({ inspector: true })
-        update({ result: { title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } } })
+        inspect({ title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } })
       }}/>
     <aside className="rail"><button className="brand-mark" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}><Radar size={23}/><b>RSCOPE</b></button>
       <nav aria-label="Modules"> {moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}>
-        <Icon size={18}/>
+        <Icon size={18}/><span className="rail-label" aria-hidden="true">{title}</span>
       </button>)}</nav>
       <button className="rail-toggle" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}>{prefs.expanded ? <ChevronLeft/> : <ChevronRight/>}</button>
     </aside>
@@ -163,7 +163,7 @@ export function App() {
         <ToolbarHint/>
         <div className="layout-tools">
           {active && <button className="icon-button" aria-label="Cancel" onClick={() => { void invoke('cancel', { id: active }).catch(e => setError(String(e))) }}><Square size={15}/></button>}
-          <button className="icon-button" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button>
+          <button className="icon-button" aria-label="Toggle inspector" aria-pressed={inspectorOpen} onClick={() => update({ inspectorOpen: !inspectorOpen })}><PanelRight/></button>
           <button className="icon-button" aria-label="Toggle activity panel" aria-pressed={prefs.bottom} onClick={() => change({ bottom: !prefs.bottom })}><PanelBottom/></button>
           <button className="icon-button" aria-label="Open settings" onClick={() => go('Settings')}><Settings2 size={16}/></button>
         </div>
@@ -177,7 +177,7 @@ export function App() {
           }} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.dataset.start = String(e.clientY + prefs.height) }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) change({ height: Math.min(400, Math.max(100, Number(e.currentTarget.dataset.start) - e.clientY)) }) }}/>
           <Bottom/>
         </section>}</main>
-        {prefs.inspector && <aside className="inspector"><div className="panel-heading"><List size={15}/> Inspector<button aria-label="Collapse inspector" onClick={() => change({ inspector: false })}><ChevronDown size={15}/></button></div>{Details ? <Details/> : <div className="empty">No module selection</div>}</aside>}
+        {inspectorOpen && <aside className="inspector"><div className="panel-heading"><List size={15}/> Inspector<button aria-label="Collapse inspector" onClick={() => update({ inspectorOpen: false })}><ChevronDown size={15}/></button></div>{Details ? <Details/> : <div className="empty">No module selection</div>}</aside>}
       </div>
       <footer><span><i className={running ? 'running' : 'ok'}/>{running ? 'Investigation in progress' : 'Local workspace'}</span><span>RSCOPE 0.1.0</span></footer>
     </div>

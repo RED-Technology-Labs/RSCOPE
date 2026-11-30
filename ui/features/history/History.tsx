@@ -2,7 +2,7 @@ import { Diff, Flag } from 'lucide-react'
 import { useState } from 'react'
 import { go, stored } from '../../services/workspace.service'
 import type { Event, Payload, Run } from '../../../modules/core-types/model'
-import { update, useWorkspace } from '../../stores/workspace'
+import { inspect, update, useWorkspace } from '../../stores/workspace'
 export function History() {
   const { runs, active } = useWorkspace()
   const [baseline, setBaseline] = useState('')
@@ -31,7 +31,7 @@ export function History() {
         const after = current[stage]
         return [stage, before && after ? { added: [...after].filter(x => !before.has(x)), removed: [...before].filter(x => !after.has(x)) } : { status: 'Snapshot evidence unavailable' }]
       }))
-      update({ result: { title: 'Snapshot comparison', data: comparison } })
+      inspect({ title: 'Snapshot comparison', data: comparison })
     } catch (error) { setError(String(error)) }
   }
   return <section className="page"><h1>Investigation history</h1><p>Open stored observations or compare snapshots of the same domain.</p>

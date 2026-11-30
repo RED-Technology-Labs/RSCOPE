@@ -3,7 +3,7 @@ import { useMemo, useState } from 'react'
 import { useEvidenceRun } from '../investigation/useEvidenceRun'
 import { IsometricScene } from '../../scene3d/IsometricScene'
 import { infrastructureGraph, type InfrastructureNode } from '../../../modules/infrastructure-engine/graph'
-import { update } from '../../stores/workspace'
+import { inspect } from '../../stores/workspace'
 
 export function Infrastructure() {
   const { events, error, loading } = useEvidenceRun()
@@ -13,7 +13,7 @@ export function Infrastructure() {
   const [reset, setReset] = useState(0)
   function select(node: InfrastructureNode) {
     setSelected(node.id)
-    update({ result: { title: node.title, data: { type: node.kind, ...node.evidence, relationships: graph.edges.filter(e => e.from === node.id || e.to === node.id) } } })
+    inspect({ title: node.title, data: { type: node.kind, ...node.evidence, relationships: graph.edges.filter(e => e.from === node.id || e.to === node.id) } })
   }
   return <section className="scene infrastructure">
     <div className="scene-title"><Network size={16}/> Logical infrastructure</div>

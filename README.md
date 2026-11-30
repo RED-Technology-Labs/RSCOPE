@@ -17,7 +17,7 @@ The approved interface and globe and the two baseline screenshots were reviewed 
 - Use Ctrl+K for domain queries, local IP and ASN evidence, saved runs and workspace commands.
 - Open the tab context menu with right-click or Shift+F10. Use arrow keys, Home and End to switch tabs.
 - The domain header lists distinct IPv4 and IPv6 observations, measured response-header timing and indicative proxy or CDN headers. Select an address to inspect its supporting evidence.
-- Open Infrastructure, 3D Timeline or View JSON from a live or saved domain run. The timeline supports replay, speed, scrubbing and stage evidence. The isometric view shows logical evidence and supports selection, pan, zoom and focus. The JSON explorer supports tree search, raw and formatted views, clipboard and JSON export.
+- Open Infrastructure, 3D Timeline or View JSON from a live or saved domain run. The timeline defaults to 2D and offers a 3D toggle, replay, speed, scrubbing and stage evidence. The isometric view shows logical evidence and supports selection, pan, zoom and focus. The JSON explorer supports tree search, raw and formatted views, clipboard and JSON export.
 - Zoom the globe for country borders and labels, then city labels. Geographic data ships with the app.
 
 ## Run on Windows

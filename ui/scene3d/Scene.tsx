@@ -4,9 +4,9 @@ import { Globe } from './Globe'
 import { locationPoint } from '../../modules/globe-engine/location'
 import { investigationEvidence } from '../../modules/domain-investigation/evidence'
 import type { Point } from '../../modules/core-types/model'
-import { update, useWorkspace } from '../stores/workspace'
+import { inspect, useWorkspace } from '../stores/workspace'
 export function Scene() {
-  const { local, events, replay } = useWorkspace()
+  const { local, events, replay, cameraReset } = useWorkspace()
   const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [reset, setReset] = useState(0)
   const [focus, setFocus] = useState(0)
@@ -26,7 +26,7 @@ export function Scene() {
       <button aria-label="Focus selected marker" disabled={!selected} onClick={() => setFocus(focus + 1)}><Crosshair/></button>
       <button aria-label="Reset camera" onClick={() => setReset(reset + 1)}><RotateCcw/></button>
     </div>
-    <Globe points={points} selected={selected} onSelect={p => { setSelectedId(p.id); update({ result: { title: p.title, data: p.data } }) }} paused={paused} reset={reset} focus={focus}/>
+    <Globe points={points} selected={selected} onSelect={p => { setSelectedId(p.id); inspect({ title: p.title, data: p.data }) }} paused={paused} reset={reset + cameraReset} focus={focus}/>
     <div className="scene-foot"><span><i className={local ? 'ok' : ''}/>{local ? 'Approximate public location' : 'Public location unavailable'}</span><span>{points.some(p => !p.local) ? 'GeoIP relationships · approximate' : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}</span></div>
   </section>
 }

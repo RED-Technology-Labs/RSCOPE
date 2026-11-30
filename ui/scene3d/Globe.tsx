@@ -40,18 +40,34 @@ function World({ points, selected, onSelect, paused, reset, focus, overlay }: Gl
   const controls = useRef<import('three-stdlib').OrbitControls>(null)
   const target = useRef<THREE.Vector3 | null>(null)
   const local = points.find(p => p.local)
-  useEffect(() => { target.current = initial.clone() }, [reset])
+  const resetOrientation = useRef(false)
+  useEffect(() => {
+    target.current = initial.clone()
+    resetOrientation.current = true
+  }, [reset])
   useEffect(() => {
     if (!focus || !selected || !world.current) return
+    resetOrientation.current = false
     target.current = world.current.localToWorld(cartesian(selected.latitude, selected.longitude, 5.6))
   }, [focus, selected])
   useFrame((_, delta) => {
     if (world.current && !paused && !points.some(p => !p.local) && !target.current) world.current.rotation.y += delta * .085
     if (target.current && controls.current) {
-      const factor = 1 - Math.exp(-delta * 8)
+      const factor = matchMedia('(prefers-reduced-motion: reduce)').matches ? 1 : 1 - Math.exp(-delta * 8)
       camera.position.lerp(target.current, factor)
       controls.current.target.lerp(new THREE.Vector3(), factor)
-      if (camera.position.distanceTo(target.current) < .015) target.current = null
+      const rotation = world.current?.rotation
+      if (rotation && resetOrientation.current) {
+        const shortest = THREE.MathUtils.euclideanModulo(rotation.y + Math.PI, Math.PI * 2) - Math.PI
+        rotation.y = shortest * (1 - factor)
+      }
+      if (camera.position.distanceTo(target.current) < .015 && controls.current.target.length() < .015 &&
+          (!resetOrientation.current || !rotation || Math.abs(rotation.y) < .015)) {
+        camera.position.copy(target.current)
+        controls.current.target.set(0, 0, 0)
+        if (rotation && resetOrientation.current) rotation.y = 0
+        target.current = null
+      }
     }
   })
   return <>

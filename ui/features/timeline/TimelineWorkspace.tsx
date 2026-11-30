@@ -1,4 +1,4 @@
-import { Crosshair, Pause, Play, RotateCcw, Waypoints } from 'lucide-react'
+import { Box, ChartGantt, Crosshair, Pause, Play, RotateCcw, Waypoints } from 'lucide-react'
 import { useEffect, useMemo, useState } from 'react'
 import { projectTimeline, stageAt } from '../../../modules/timeline-engine/timeline'
 import { TimelineScene } from '../../scene3d/TimelineScene'
@@ -8,6 +8,7 @@ import { update } from '../../stores/workspace'
 export function TimelineWorkspace() {
   const { events, loading, error } = useEvidenceRun()
   const { rows, length } = useMemo(() => projectTimeline(events), [events])
+  const [dimension, setDimension] = useState<2 | 3>(2)
   const [cursor, setCursor] = useState<number | null>(null)
   const [playing, setPlaying] = useState(false)
   const [speed, setSpeed] = useState(1)
@@ -43,19 +44,35 @@ export function TimelineWorkspace() {
       evidence: selectedStatus === 'pending' ? null : selectedEnded ? selectedRow.last.data : selectedRow.started.data,
     } } })
   }, [selectedRow, selectedStatus, selectedEnded])
+  function select(id: number) { setSelected(id); update({ inspectorOpen: true }) }
   return <section className="scene infrastructure timeline-scene">
-    <div className="scene-title"><Waypoints size={16}/> 3D Timeline</div>
+    <div className="scene-title"><Waypoints size={16}/> {dimension}D Timeline</div>
     <div className="view-tools">
-      <button aria-label={playing ? 'Pause 3D timeline' : 'Play 3D timeline'} disabled={!length} onClick={() => {
+      <button aria-label={dimension === 2 ? 'Show 3D timeline' : 'Show 2D timeline'} onClick={() => setDimension(dimension === 2 ? 3 : 2)}>{dimension === 2 ? <Box/> : <ChartGantt/>}</button>
+      <button aria-label={playing ? 'Pause timeline' : 'Play timeline'} disabled={!length} onClick={() => {
         if (!playing && elapsed >= length) setCursor(0)
         setPlaying(!playing)
       }}>{playing ? <Pause/> : <Play/>}</button>
-      <button aria-label="Replay 3D timeline" disabled={!length} onClick={() => { setCursor(0); setPlaying(true) }}><RotateCcw/></button>
-      <button aria-label="Focus timeline stage" disabled={selected === undefined} onClick={() => setFocus(focus + 1)}><Crosshair/></button>
+      <button aria-label="Replay timeline" disabled={!length} onClick={() => { setCursor(0); setPlaying(true) }}><RotateCcw/></button>
+      {dimension === 3 && <button aria-label="Focus timeline stage" disabled={selected === undefined} onClick={() => setFocus(focus + 1)}><Crosshair/></button>}
     </div>
-    {rows.length ? <TimelineScene rows={rows} length={length} elapsed={elapsed} select={row => setSelected(row.id)} selected={selected} focus={focus} reduced={reduced}/> :
+    {rows.length ? (dimension === 3 ? <TimelineScene rows={rows} length={length} elapsed={elapsed} select={row => select(row.id)} selected={selected} focus={focus} reduced={reduced}/> :
+      <div className="timeline-lanes">
+        <div className="timeline-scale"><span>Stage</span><span>0 s</span><span>{(length / 1000).toFixed(2)} s</span></div>
+        {rows.map(row => {
+          const status = stageAt(row, elapsed)
+          const left = row.start / Math.max(1, length) * 100
+          const width = (Math.min(row.end, elapsed) - row.start) / Math.max(1, length) * 100
+          return <button key={row.id} className="timeline-row" aria-pressed={row.id === selected} onClick={() => select(row.id)}>
+            <span>{row.stage}</span><span className="timeline-track">
+              <span className={'timeline-bar ' + status} style={{ left: 'min(' + left + '%, calc(100% - 4px))', width: Math.max(0, width) + '%' }}/>
+              <span className="timeline-playhead" style={{ left: (elapsed / Math.max(1, length) * 100) + '%' }}/>
+            </span><span className="timeline-state">{status}{row.duration !== null && elapsed >= row.end && <small>{row.duration} ms</small>}</span>
+          </button>
+        })}
+      </div>) :
       <div className="scene-error">{error ?? (loading ? 'Loading recorded events' : 'Open a domain investigation to see its timeline.')}</div>}
-    <div className="topology-nodes" aria-label="Timeline stages">{rows.filter(row => elapsed >= row.start).map(row => <button key={row.id} aria-pressed={selected === row.id} onClick={() => setSelected(row.id)}>{row.stage}</button>)}</div>
+    {dimension === 3 && <div className="topology-nodes" aria-label="Timeline stages">{rows.filter(row => elapsed >= row.start).map(row => <button key={row.id} aria-pressed={selected === row.id} onClick={() => select(row.id)}>{row.stage}</button>)}</div>}
     <div className="timeline-transport">
       <output>{(elapsed / 1000).toFixed(2)} s</output>
       <input type="range" min={0} max={length || 1} value={elapsed} disabled={!length} aria-label="Timeline position" onChange={e => { setPlaying(false); setCursor(Number(e.target.value)) }}/>
