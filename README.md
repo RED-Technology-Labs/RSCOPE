@@ -61,7 +61,7 @@ npm run tauri -- dev
 
 `npm run tauri -- build` builds the optimized native desktop application and its platform packages. The packages are under `target/release/bundle/` for the default native target.
 
-Enter `example.com` in the toolbar to start. Inspect **Registration**, **Subdomains**, **IP & ASN**, and **Technology**. Open **Investigation topology** for the evidence graph, or open **View JSON** and choose **Unified snapshot (references)**. History reopens saved runs. To use a local GeoIP dataset, open **Settings** and provide a compatible JSON document and its publisher SHA-256. [Dataset format](docs/audits/BATCH_2_COMPLETION_REPORT.md)
+Enter `example.com` in the **Domains** toolbar. Inspect DNS, registration, subdomain, IP, routing, hosting, HTTP, TLS, CDN, mail, and technology evidence. **Relationships & Graph** opens the topology, globe, timeline and JSON Explorer. **Sources & Datasets** shows recorded collection outcomes and accepts a local GeoIP dataset with its publisher SHA-256. **Investigation History** reopens saved runs. [Dataset format](docs/audits/BATCH_2_COMPLETION_REPORT.md)
 
 ## Project goals and architecture
 

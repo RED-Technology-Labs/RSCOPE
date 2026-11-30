@@ -4,14 +4,14 @@ The product sidebar is defined in [product-navigation.ts](../ui/app/product-navi
 
 | Group | Product destinations in display order | Availability |
 | --- | --- | --- |
-| Discovery | Investigations, Internet Intelligence | Investigations implemented. Internet Intelligence coming soon. |
+| Discovery | Domains | Existing Investigation route with contextual Internet Intelligence tools |
 | Infrastructure | Infrastructure, Network, Security | Coming soon |
 | Observability | Monitoring, Performance, Topology, Alerts | Coming soon |
 | Engineering & System | Architecture Lab, Simulation Lab, Learning Lab, History, Extensions, Settings | History and Settings implemented. Architecture Lab, Simulation Lab, Learning Lab and Extensions coming soon. |
 
 Product previews display the module purpose, planned capabilities and a neutral COMING SOON badge. Their `planned:` identifiers are informational destinations. Selecting one opens a keyboard-dismissible dialog and leaves the underlying workspace and tabs in place. Only registered workspaces enter the command palette and workspace state. Collapsed entries retain accessible names and tooltips.
 
-## Investigations
+## Domains
 
 | Contextual view | Evidence or action |
 | --- | --- |
@@ -27,6 +27,6 @@ Product previews display the module purpose, planned capabilities and a neutral 
 | Globe, Investigation topology, 3D Timeline and JSON | Contextual tools that open the relevant run in workspace tabs |
 | Saved investigations | Opens the same History view exposed by the primary sidebar |
 
-The component registry in App resolves actual workspace views. Legacy route identifiers such as `Investigation`, `Infrastructure`, `Globe`, `3D Timeline` and `JSON` remain valid for existing saved tabs. The contextual Infrastructure route displays as Investigation topology. The Investigations item remains active while one of its tools is open. History and Settings each have one primary destination.
+The component registry in App resolves actual workspace views. Legacy route identifiers such as `Investigation`, `Infrastructure`, `Globe`, `3D Timeline` and `JSON` remain valid for existing saved tabs. The contextual Infrastructure route displays as Investigation topology. The Domains item remains active while one of its tools is open. Domains also exposes recorded sources, local GeoIP dataset controls and investigation history.
 
 To promote a future module, implement its workspace and register its route before changing its availability. Give it primary navigation only if it is a distinct product workspace. Keep collectors, resource views and visualizations in the owning module. Add a unique primary icon and extend the navigation tests.

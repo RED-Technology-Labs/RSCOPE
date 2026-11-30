@@ -1,5 +1,5 @@
 import {
-  Activity, Bell, Boxes, ChartNoAxesCombined, FlaskConical, Globe2, GraduationCap, History,
+  Activity, Bell, Boxes, ChartNoAxesCombined, FlaskConical, GraduationCap, History,
   Network, Puzzle, Search, Server, Settings, ShieldCheck, Workflow, type LucideIcon,
 } from 'lucide-react'
 
@@ -21,8 +21,7 @@ function future(id: string, label: string, icon: LucideIcon, group: ProductGroup
 }
 
 export const productNavigation: readonly ProductEntry[] = [
-  { id: 'investigations', label: 'Investigations', icon: Search, group: 'Discovery', status: 'implemented', destination: 'Investigation' },
-  future('internet', 'Internet Intelligence', Globe2, 'Discovery', 'A dedicated workspace for comparing public internet evidence across assets.', ['Domains and DNS', 'IP, ASN and BGP', 'Subdomains and WHOIS / RDAP', 'TLS, CDN and proxy', 'Mail intelligence']),
+  { id: 'investigations', label: 'Domains', icon: Search, group: 'Discovery', status: 'implemented', destination: 'Investigation' },
   future('infrastructure', 'Infrastructure', Server, 'Infrastructure', 'Inventory and manage infrastructure connected with explicit authorization.', ['Linux and Windows servers', 'SSH connections and remote agents', 'Containers and Docker', 'Databases, services and processes', 'Filesystems and storage']),
   future('network', 'Network', Network, 'Infrastructure', 'Organize discovered network assets and connectivity evidence.', ['Network discovery and devices', 'Interfaces, ports and protocols', 'Traffic and connectivity analysis']),
   future('security', 'Security', ShieldCheck, 'Infrastructure', 'Review security findings and risk evidence in one workspace.', ['Findings and vulnerabilities', 'Exposed services and misconfigurations', 'Security events and risk analysis']),

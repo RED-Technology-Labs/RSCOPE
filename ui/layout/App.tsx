@@ -34,7 +34,7 @@ const moduleRegistry: Module[] = [
   { title: 'Globe', workspace: Scene, inspector: Inspector, activity: ActivityPanel },
   { title: 'Infrastructure', workspace: Infrastructure, inspector: Inspector, activity: ActivityPanel },
   { title: '3D Timeline', workspace: TimelineWorkspace, inspector: Inspector, activity: ActivityPanel },
-  { title: 'History', workspace: History, inspector: Inspector, activity: ActivityPanel },
+  { title: 'History', workspace: () => <History/>, inspector: Inspector, activity: ActivityPanel },
   { title: 'Settings', workspace: Settings },
   { title: 'JSON', workspace: JsonExplorer, inspector: Inspector },
 ]
