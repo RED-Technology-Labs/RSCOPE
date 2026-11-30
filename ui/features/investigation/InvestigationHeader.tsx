@@ -3,6 +3,7 @@ import { investigationEvidence } from '../../../modules/domain-investigation/evi
 import type { Event } from '../../../modules/core-types/model'
 import { inspect, useWorkspace } from '../../stores/workspace'
 import { go } from '../../services/workspace.service'
+import { addressEntityId } from '../../../modules/core-types/entity-identity'
 
 export function InvestigationHeader({ events, onNewInvestigation }: { events: Event[]; onNewInvestigation: () => void }) {
   const { domain, run, dns, addresses, response, indicators } = investigationEvidence(events)
@@ -12,7 +13,9 @@ export function InvestigationHeader({ events, onNewInvestigation }: { events: Ev
     <div className="domain-identity"><Globe2 size={22}/><div><div className="domain-name">
       <h1>{domain ?? 'Domain investigation'}</h1><span className="status-chip"><i className={status}/>{status}</span>
     </div><div className="domain-meta">
-      {addresses.map(a => <button key={a.ip} title={a.family + ' resolved address'} onClick={() => inspect({ title: a.ip, data: a })}><small>{a.family}</small> {a.ip}</button>)}
+      {addresses.map(a => <button key={a.ip} title={a.family + ' resolved address'} onClick={() => inspect({
+        title: a.ip, data: { ...a, entity_id: addressEntityId(a.ip), investigation_id: id },
+      })}><small>{a.family}</small> {a.ip}</button>)}
       {!addresses.length && <span>{dns || (run && status !== 'running') ? 'DNS addresses unavailable' : domain ? 'Resolving addresses' : 'Search for a public domain'}</span>}
       {indicators.length > 0 && <button onClick={() => inspect({ title: 'Proxy or CDN indicators', data: { source: response?.source, headers: Object.fromEntries(indicators), confidence: 'indicative' } })}>Proxy / CDN evidence</button>}
       {response && <span>Response headers {response.header_ms} ms</span>}

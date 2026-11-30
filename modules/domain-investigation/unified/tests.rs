@@ -1,6 +1,43 @@
 use super::*;
 
 #[test]
+fn canonical_name_merges_tls_dns_and_ct_into_one_entity() {
+    let data = [
+        (
+            "Certificates",
+            "completed",
+            json!({"names":{"www.example.com":{"certificate_id":42}}}),
+        ),
+        (
+            "DNS",
+            "completed",
+            json!({"observations":[{"name":"example.com","source":"Fixture resolver","outcome":"answered","answers":[{"name":"example.com","type":5,"data":"www.example.com."},{"name":"www.example.com","type":28,"data":"2001:db8:0:0::1"}]}]}),
+        ),
+        (
+            "Web",
+            "completed",
+            json!({"method":"Direct HTTP","https":{"chain":[{"source":"https://example.com","status":200,"certificate":{"sha256":"a".repeat(64),"verification":"verified","dns_names":["www.example.com","*.example.com","outside.com"]}}]}}),
+        ),
+    ];
+    let snapshot = build("completed", &data, true);
+    assert_eq!(snapshot, build("completed", &data, false));
+    let id = "domain:www.example.com";
+    assert_eq!(
+        array(&snapshot["entities"])
+            .filter(|entity| entity["id"] == id)
+            .count(),
+        1
+    );
+    assert!(array(&snapshot["observations"])
+        .any(|item| item["entity_id"] == id && item["kind"] == "ct.name"));
+    assert!(array(&snapshot["observations"])
+        .any(|item| item["entity_id"] == id && item["kind"] == "tls.san_name"));
+    assert!(array(&snapshot["relationships"])
+        .any(|edge| edge["from"] == id && edge["to"] == "ip:2001:db8::1"));
+    assert!(!array(&snapshot["entities"]).any(|entity| entity["key"] == "outside.com"));
+}
+
+#[test]
 fn internet_snapshot_keeps_public_sources_and_distinguishes_history() {
     let data = [
         (

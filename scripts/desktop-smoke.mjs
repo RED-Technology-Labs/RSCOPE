@@ -155,6 +155,13 @@ async function invoke(command, argumentsExpression = '{}') {
 
 try {
   await start()
+  assert.equal((await invoke('geo_dataset_status')).state, 'unavailable')
+  const dataset = JSON.stringify({ provider: 'Loopback test fixture', version: '1', license: 'Test fixture',
+    expires_at: '2099-01-01T00:00:00Z', records: [{ prefix: '192.0.2.0/24', latitude: 1, longitude: 1 }] })
+  const sha256 = createHash('sha256').update(dataset).digest('hex')
+  assert.equal((await invoke('install_geo_dataset', JSON.stringify({ document: dataset, sha256 }))).state, 'ready')
+  const rejected = await js(`window.__TAURI_INTERNALS__.invoke('install_geo_dataset', ${JSON.stringify({ document: dataset, sha256: '0'.repeat(64) })}).then(() => '', error => String(error))`)
+  assert.match(rejected, /SHA-256/)
   await click('Settings')
   await js('document.querySelector(".setting input").click()')
   await waitFor(async () => (await invoke('preferences')).geo === false, 'Startup location preference did not persist.')
@@ -201,7 +208,8 @@ try {
         Math.abs((outer.top + outer.bottom) - (icon.top + icon.bottom)) <= 2
     })
   })()`), 'Search and collapsed navigation icons were not centered.')
-  await delay(250)
+  await waitFor(() => js('(() => { const rail = document.querySelector(".shell:not(.expanded) .rail"); const nav = rail.querySelector("nav"); nav.style.maxHeight = "190px"; const bounds = rail.getBoundingClientRect(); return nav.scrollHeight > nav.clientHeight && [...rail.querySelectorAll("nav button > svg, .brand-icon, .rail-toggle > svg")].every(icon => { const box = icon.getBoundingClientRect(); return Math.abs(bounds.left + bounds.right - box.left - box.right) <= 2 }) })()'), 'Collapsed icons drifted from the sidebar axis when navigation overflowed.')
+  await js('document.querySelector(".rail nav").style.removeProperty("max-height")')
   await click('Toggle navigation')
   await waitFor(() => js('document.querySelector(".rail").offsetWidth === ' + sidebarWidth), 'Sidebar did not restore its width.')
   assert(await js('parseFloat(getComputedStyle(document.querySelector(".shell")).transitionDuration) > 0'))
@@ -271,7 +279,8 @@ try {
   assert.equal(unified.schema_version, '1.0')
   assert.equal(unified.target.normalized, 'example.com')
   assert(unified.observations.some(observation => observation.kind === 'dns.answer'))
-  assert(unified.observations.some(observation => observation.kind === 'http.response'))
+  assert(unified.observations.some(observation => observation.kind === 'http.response'),
+    'HTTP evidence missing: ' + JSON.stringify(unified.errors.filter(item => item.collector_id === 'Web')))
   assert(unified.relationships.some(relationship => relationship.kind === 'presents_certificate'))
   assert(unified.evidence.every(record => record.storage === 'referenced' && record.blob_id.startsWith('event:')))
   const find = stage => events.find(e => e.stage === stage && e.status !== 'started')
@@ -333,10 +342,12 @@ try {
     await waitFor(() => js('document.querySelector(".inspection h2")?.textContent === "HTTP endpoint"'), 'HTTP evidence did not open in topology.')
     await delay(400)
     await screenshot('release-overview')
+    await js('[...document.querySelectorAll(".infrastructure .topology-nodes button")].find(button => button.textContent === "example.com").click()')
   }
   await click('Focus infrastructure object')
   await click('Show 2D topology')
   await waitFor(() => js('document.querySelectorAll(".intelligence-graph line").length > 0'), 'Canonical relationships did not render in 2D.')
+  assert(await js('document.querySelector(".intelligence-graph button[aria-pressed=true]")?.textContent === "example.com"'), '2D did not preserve the focused 3D entity.')
   await js('[...document.querySelectorAll(".intelligence-graph button")].find(button => button.textContent === "example.com").click()')
   assert.equal(await js('document.querySelector(".inspection h2")?.textContent'), 'example.com')
   await click('Show 3D topology')
@@ -434,6 +445,7 @@ try {
   await waitFor(async () => (await invoke('preferences')).tabId?.includes('JSON'), 'Workspace preferences did not persist.')
   await stop(true)
   await start()
+  assert.equal((await invoke('geo_dataset_status')).version, '1')
   await waitFor(() => js('document.querySelector(".json-view header span")?.textContent.match(/^[1-9]/)?.[0]'), 'Saved JSON tab did not restore.')
   assert((await invoke('history')).some(r => r.id === run.id && r.status === 'completed'))
   assert.deepEqual(await invoke('events', JSON.stringify({ id: run.id })), events)

@@ -12,6 +12,32 @@ const HEADERS: &[(&str, &str, &str, &str)] = &[
     ("x-powered-by", "asp.net", "ASP.NET", "Backend"),
 ];
 
+fn literal_version(version: &str) -> Option<&str> {
+    (!version.is_empty()
+        && version.len() <= 24
+        && version
+            .split('.')
+            .all(|part| !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())))
+    .then_some(version)
+}
+
+pub fn generator_indicators(generators: &Value) -> Vec<Value> {
+    generators.as_array().into_iter().flatten().filter_map(Value::as_str).filter_map(|raw| {
+        let mut parts = raw.split_whitespace();
+        let name = parts.next()?;
+        let (product, category) = match name.to_ascii_lowercase().as_str() {
+            "wordpress" => ("WordPress", "CMS"),
+            "drupal" => ("Drupal", "CMS"),
+            "joomla!" => ("Joomla", "CMS"),
+            "ghost" => ("Ghost", "CMS"),
+            "woocommerce" => ("WooCommerce", "E-commerce"),
+            _ => return None,
+        };
+        Some(json!({"product":product,"category":category,"evidence":raw,"metadata":"generator",
+            "version":parts.next().and_then(literal_version),"confidence":"self-reported metadata","rules_version":VERSION}))
+    }).collect()
+}
+
 pub fn header_indicators(headers: &Value) -> Vec<Value> {
     HEADERS
         .iter()
@@ -25,12 +51,7 @@ pub fn header_indicators(headers: &Value) -> Vec<Value> {
                 if !name.eq_ignore_ascii_case(token) {
                     continue;
                 }
-                let version = (!version.is_empty()
-                    && version.len() <= 24
-                    && version.split('.').all(|part| {
-                        !part.is_empty() && part.bytes().all(|byte| byte.is_ascii_digit())
-                    }))
-                .then_some(version);
+                let version = literal_version(version);
                 return Some(
                     json!({"product":product,"category":category,"header":header,"evidence":raw,
                 "version":version,"confidence":"self-reported header","rules_version":VERSION}),
@@ -44,6 +65,19 @@ pub fn header_indicators(headers: &Value) -> Vec<Value> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    #[test]
+    fn cms_metadata_keeps_conflicting_claims_and_unversioned_signals() {
+        let found = generator_indicators(&json!([
+            "WordPress 6.8.2",
+            "WordPress 6.9",
+            "Ghost",
+            "NotWordPress 1.0"
+        ]));
+        assert_eq!(found.len(), 3);
+        assert_eq!(found[0]["version"], "6.8.2");
+        assert_eq!(found[1]["version"], "6.9");
+        assert!(found[2]["version"].is_null());
+    }
     #[test]
     fn header_matching_respects_token_boundaries_and_only_reports_literal_versions() {
         let signals = header_indicators(

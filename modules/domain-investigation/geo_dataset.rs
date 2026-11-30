@@ -1,4 +1,4 @@
-﻿use chrono::{DateTime, Utc};
+use chrono::{DateTime, Utc};
 use ipnet::IpNet;
 use serde::Deserialize;
 use serde_json::{json, Value};
@@ -27,23 +27,34 @@ struct Record {
 
 impl Dataset {
     pub fn load(document: &str, sha256: &str) -> crate::Result<Self> {
-        if document.len() > MAX_BYTES || !crate::unified::digest(document.as_bytes()).eq_ignore_ascii_case(sha256) {
+        if document.len() > MAX_BYTES
+            || !crate::unified::digest(document.as_bytes()).eq_ignore_ascii_case(sha256)
+        {
             return Err("Dataset exceeded the size limit or failed SHA-256 verification.".into());
         }
         let mut dataset: Self = serde_json::from_str(document).map_err(crate::err)?;
-        if [&dataset.provider, &dataset.version, &dataset.license].iter().any(|value| value.trim().is_empty() || value.len() > 250)
-            || dataset.records.is_empty() || dataset.records.len() > 40_000 {
+        if [&dataset.provider, &dataset.version, &dataset.license]
+            .iter()
+            .any(|value| value.trim().is_empty() || value.len() > 250)
+            || dataset.records.is_empty()
+            || dataset.records.len() > 40_000
+        {
             return Err("Invalid dataset metadata or record count.".into());
         }
         let mut prefixes = std::collections::HashSet::new();
         for record in &dataset.records {
-            if record.prefix != record.prefix.trunc() || !prefixes.insert(record.prefix)
-                || record.latitude.abs() > 90.0 || record.longitude.abs() > 180.0
-                || record.accuracy_km.is_some_and(|radius| radius < 0.0) {
+            if record.prefix != record.prefix.trunc()
+                || !prefixes.insert(record.prefix)
+                || record.latitude.abs() > 90.0
+                || record.longitude.abs() > 180.0
+                || record.accuracy_km.is_some_and(|radius| radius < 0.0)
+            {
                 return Err("Dataset contains a duplicate or invalid network record.".into());
             }
         }
-        dataset.records.sort_by_key(|record| std::cmp::Reverse(record.prefix.prefix_len()));
+        dataset
+            .records
+            .sort_by_key(|record| std::cmp::Reverse(record.prefix.prefix_len()));
         Ok(dataset)
     }
 
@@ -54,12 +65,19 @@ impl Dataset {
     }
 
     pub fn lookup(&self, address: IpAddr) -> Option<Value> {
-        if self.expires_at <= Utc::now() { return None; }
-        let record = self.records.iter().find(|record| record.prefix.contains(&address))?;
-        Some(json!({"source":self.provider,"dataset_version":self.version,"license":self.license,
+        if self.expires_at <= Utc::now() {
+            return None;
+        }
+        let record = self
+            .records
+            .iter()
+            .find(|record| record.prefix.contains(&address))?;
+        Some(
+            json!({"source":self.provider,"dataset_version":self.version,"license":self.license,
             "expires_at":self.expires_at,"method":"Local dataset prefix estimate",
             "record":{"prefix":record.prefix.to_string(),"latitude":record.latitude,"longitude":record.longitude,
-                "country":record.country,"region":record.region,"accuracy_km":record.accuracy_km}}))
+                "country":record.country,"region":record.region,"accuracy_km":record.accuracy_km}}),
+        )
     }
 }
 
@@ -76,8 +94,14 @@ mod tests {
         let hash = crate::unified::digest(fixture.as_bytes());
         assert!(Dataset::load(&fixture.replace("Fixture", "Corrupt"), &hash).is_err());
         let dataset = Dataset::load(fixture, &hash).unwrap();
-        assert_eq!(dataset.lookup("192.0.2.130".parse().unwrap()).unwrap()["record"]["accuracy_km"], 8.0);
-        assert_eq!(dataset.lookup("2001:db8::1".parse().unwrap()).unwrap()["record"]["latitude"], 3.0);
+        assert_eq!(
+            dataset.lookup("192.0.2.130".parse().unwrap()).unwrap()["record"]["accuracy_km"],
+            8.0
+        );
+        assert_eq!(
+            dataset.lookup("2001:db8::1".parse().unwrap()).unwrap()["record"]["latitude"],
+            3.0
+        );
         assert!(dataset.lookup("198.51.100.1".parse().unwrap()).is_none());
         let expired = fixture.replace("2099", "2000");
         let dataset = Dataset::load(&expired, &crate::unified::digest(expired.as_bytes())).unwrap();

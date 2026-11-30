@@ -4,6 +4,8 @@ Key-free collection still depends on network reachability for live data. Cache a
 
 IP allocation uses IANA IPv4 and IPv6 bootstrap registries and approved HTTPS RIR services. The bootstrap is shared among addresses of its family in a single run. CT uses one passive index and retains recorded certificate references.
 
+Local GeoIP accepts operator-supplied prefix datasets under their stated license. Import validates the publisher checksum. Verified TLS SANs and DNS answers already collected for the submitted target contribute to hostname evidence alongside CT.
+
 | Source | Class and credentials | Coverage and limitations |
 | --- | --- | --- |
 | OS resolver, Google and Cloudflare | Native client and public DNS. No API key for normal queries. | Current collector uses DoH providers. A system resolver adapter is proposed. Answers are resolver-specific and cacheable. [DoH standard](https://www.rfc-editor.org/rfc/rfc8484.html) |

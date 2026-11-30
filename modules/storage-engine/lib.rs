@@ -24,13 +24,26 @@ fn database(path: &Path) -> Result<Connection> {
 }
 
 pub fn geo_dataset(path: &Path) -> Result<Option<(String, String)>> {
-    database(path)?.query_row("SELECT value FROM settings WHERE key='geoip.dataset'", [], |row| row.get::<_, String>(0))
-        .optional().map_err(err)?.map(|value| serde_json::from_str(&value).map_err(err)).transpose()
+    database(path)?
+        .query_row(
+            "SELECT value FROM settings WHERE key='geoip.dataset'",
+            [],
+            |row| row.get::<_, String>(0),
+        )
+        .optional()
+        .map_err(err)?
+        .map(|value| serde_json::from_str(&value).map_err(err))
+        .transpose()
 }
 
 pub fn replace_geo_dataset(path: &Path, document: &str, sha256: &str) -> Result<()> {
     let value = serde_json::to_string(&(document, sha256)).map_err(err)?;
-    database(path)?.execute("INSERT OR REPLACE INTO settings(key,value) VALUES ('geoip.dataset',?1)", [value]).map_err(err)?;
+    database(path)?
+        .execute(
+            "INSERT OR REPLACE INTO settings(key,value) VALUES ('geoip.dataset',?1)",
+            [value],
+        )
+        .map_err(err)?;
     Ok(())
 }
 pub fn create_run(path: &Path, id: &str, domain: &str, started: &str) -> Result<()> {
