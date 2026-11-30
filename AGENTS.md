@@ -11,3 +11,8 @@ Read this file before editing, then read the relevant guides in [docs](docs/ARCH
 - Run relevant builds and tests, document behavior and architecture changes, and report verification accurately.
 - Use Conventional Commits and push verified checkpoints when requested. Preserve unrelated work and branch history.
 - Keep authored files out of generic source directories. Put React in ui/, Tauri adapters in platform/, and reusable engines in modules/. Declare explicit Cargo target paths.
+
+## Feature screenshots
+
+- Add new feature screenshots to `docs/screenshots/` and name each file `YYYY-MM-DD-feature-name.ext`, using the screenshot date and feature (for example, `2026-11-30-globe-view.png`).
+- For a release post on dev.to, use the newest-dated screenshots in this folder and link to their images on GitHub.
