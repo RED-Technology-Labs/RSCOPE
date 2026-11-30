@@ -14,6 +14,6 @@ Read this file before editing, then read the relevant guides in [docs](docs/ARCH
 
 ## Feature screenshots and demos
 
-- Add new feature screenshots to `docs/screenshots/` and name each file `YYYY-MM-DD-feature-name.ext`, using the screenshot date and feature (for example, `2026-11-30-globe-view.png`).
-- For a release post on dev.to, use the newest-dated screenshots in this folder and link to their images on GitHub.
-- When a feature is fully finished, create a short, simple demo video of it in use, around 30 seconds. Screen-record the feature running, keep the file small, and save it under `docs/videos/` with a name like `YYYY-MM-DD-feature-name.mp4` (or a similarly compact video format).
+- As part of the finishing `chore` commit on `dev` for a completed feature, add its screenshots to `docs/screenshots/`, named `YYYY-MM-DD-feature-name.ext` using the screenshot date (for example, `2026-11-30-globe-view.png`).
+- In that same commit, add a simple ~30-second screen recording showing the feature in use to `docs/videos/`, keep the file small, and name it `YYYY-MM-DD-feature-name.mp4` or another compact video format.
+- These media files must be on `dev` before it is merged to `main`; do not wait for the merge or release. For a dev.to release post, use the newest-dated screenshots and link to their GitHub images.
