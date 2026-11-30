@@ -1,4 +1,4 @@
-import { Globe2 } from 'lucide-react'
+import { Braces, Globe2, Network, Waypoints } from 'lucide-react'
 import { investigationEvidence } from '../../../modules/domain-investigation/evidence'
 import type { Event } from '../../../modules/core-types/model'
 import { update, useWorkspace } from '../../stores/workspace'
@@ -18,8 +18,9 @@ export function InvestigationHeader({ events }: { events: Event[] }) {
       {response && <span>Response headers {response.header_ms} ms</span>}
     </div></div></div>
     <div className="domain-tools">
-      <button disabled={!id} onClick={() => go('Infrastructure', id)}>Infrastructure</button>
-      <button disabled={!id} onClick={() => go('JSON', id)}>View JSON</button>
+      <button className="icon-button" aria-label="3D Timeline" disabled={!id} onClick={() => go('3D Timeline', id)}><Waypoints size={17}/></button>
+      <button className="icon-button" aria-label="Infrastructure" disabled={!id} onClick={() => go('Infrastructure', id)}><Network size={17}/></button>
+      <button className="icon-button" aria-label="View JSON" disabled={!id} onClick={() => go('JSON', id)}><Braces size={17}/></button>
     </div>
   </header>
 }

@@ -21,3 +21,19 @@
   --globe-land: #777B7D;
   --globe-highlight: #B3B6B7;
 }
+
+:root {
+  --rail-width: 52px;
+  --rail-expanded: 76px;
+  --chrome-height: 48px;
+  --control-size: 31px;
+  --radius-control: 6px;
+  --radius-panel: 10px;
+  --space-panel: 9px;
+  --shadow-panel: 0 6px 20px rgb(0 0 0 / .24);
+  --sidebar-motion: 220ms cubic-bezier(.2,.7,.25,1);
+  --scrollbar-thumb: #565b60;
+  --scrollbar-hover: #73797e;
+  --scrollbar-track: #151719;
+  --scrollbar-size: 9px;
+}

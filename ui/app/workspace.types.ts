@@ -1,8 +1,8 @@
-export type WorkspaceKind = 'domain' | 'ip' | 'asn' | 'globe' | 'server' | 'database' | 'topology' | 'scenario' | 'json' | 'module'
+export type WorkspaceKind = 'domain' | 'ip' | 'asn' | 'globe' | 'server' | 'database' | 'topology' | 'scenario' | 'json' | 'timeline' | 'module'
 export type WorkspaceTab = { id: string; title: string; kind: WorkspaceKind; resource?: string; dirty?: boolean }
 
 const kinds: Record<string, WorkspaceKind> = {
-  Investigation: 'domain', Globe: 'globe', Infrastructure: 'topology', JSON: 'json',
+  Investigation: 'domain', Globe: 'globe', Infrastructure: 'topology', JSON: 'json', '3D Timeline': 'timeline',
   'IP investigation': 'ip', 'ASN investigation': 'asn', 'Linux Servers': 'server', 'Windows Systems': 'server',
   Databases: 'database', Network: 'topology', Scenarios: 'scenario',
 }

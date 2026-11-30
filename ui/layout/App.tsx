@@ -1,3 +1,5 @@
+import { TimelineWorkspace } from '../features/timeline/TimelineWorkspace'
+import { useDesktopFeedback } from '../hooks/useDesktopFeedback'
 import { JsonExplorer } from '../features/explorer/JsonExplorer'
 import { Infrastructure } from '../features/infrastructure/Infrastructure'
 import { CommandPalette } from '../components/CommandPalette'
@@ -8,7 +10,7 @@ import { listen } from '@tauri-apps/api/event'
 import {
   Activity, Archive, ArrowUpRight, Bell, Box, Cable, ChevronDown, ChevronLeft, ChevronRight,
   CircleHelp, Database, Globe2, Grid2X2, Layers3, Library, List, Monitor, Network,
-  PanelBottom, PanelRight, Plus, Radar, Search, Server, Settings2, Shield, X,
+  PanelBottom, PanelRight, Plus, Radar, Search, Server, Settings2, Shield, Square, Waypoints, X,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ComponentType } from 'react'
@@ -25,7 +27,7 @@ import type { Event, Payload } from '../../modules/core-types/model'
 import { update, useWorkspace } from '../stores/workspace'
 
 type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string; recent: string[]; lastRunId: string }
-const defaults: Preferences = { geo: true, expanded: false, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id, recent: [], lastRunId: '' }
+const defaults: Preferences = { geo: true, expanded: true, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id, recent: [], lastRunId: '' }
 type ContentProps = { prefs: Preferences; change: (next: Partial<Preferences>) => void }
 type Module = { title: string; icon: LucideIcon; workspace?: ComponentType<ContentProps>; inspector?: ComponentType; activity?: ComponentType }
 const moduleRegistry: Module[] = [
@@ -39,6 +41,7 @@ const moduleRegistry: Module[] = [
   { title: 'Component Library', icon: Library }, { title: 'Learning Lab', icon: CircleHelp },
   { title: 'JSON', icon: List, workspace: JsonExplorer, inspector: Inspector },
   { title: 'Infrastructure', icon: Network, workspace: Infrastructure, inspector: Inspector, activity: ActivityPanel },
+  { title: '3D Timeline', icon: Waypoints, workspace: TimelineWorkspace, inspector: Inspector, activity: ActivityPanel },
   { title: 'History', icon: Archive, workspace: History, inspector: Inspector, activity: ActivityPanel },
   { title: 'Alerts', icon: Bell }, { title: 'Plugins', icon: Box }, { title: 'Settings', icon: Settings2, workspace: Settings },
 ]
@@ -54,6 +57,8 @@ export function App() {
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
   const [palette, setPalette] = useState(false)
+  const [paletteQuery, setPaletteQuery] = useState('')
+  const hint = useDesktopFeedback()
   const evidence = investigationEvidence(events)
   const current = moduleRegistry.find(entry => entry.title === module)!
   const Workspace = current.workspace
@@ -103,7 +108,7 @@ export function App() {
   }, [loaded, prefs.geo])
   useEffect(() => {
     function shortcut(e: KeyboardEvent) {
-      if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(open => !open) }
+      if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPaletteQuery(''); setPalette(open => !open) }
     }
     window.addEventListener('keydown', shortcut)
     return () => window.removeEventListener('keydown', shortcut)
@@ -132,30 +137,39 @@ export function App() {
   }
   const running = events.some(e => e.status === 'started') && active
   return <div className={'shell ' + (prefs.expanded ? 'expanded' : '')}>
-    <CommandPalette open={palette} close={() => setPalette(false)} workspaces={moduleRegistry.filter(m => m.workspace).map(m => m.title)} runs={runs}
+    <CommandPalette open={palette} initialQuery={paletteQuery} close={() => setPalette(false)} workspaces={moduleRegistry.filter(m => m.workspace).map(m => m.title)} runs={runs}
       ready={ready && !active} recent={prefs.recent} addresses={evidence.addresses.map(a => a.ip)}
       asns={evidence.addresses.flatMap(a => a.hosting?.routing?.response?.data?.asns ?? []).map(asn => 'AS' + asn)}
-      investigate={value => void submit(value)} openRun={run => void openRun(run)} go={title => go(title, ['Infrastructure', 'JSON'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}
+      investigate={value => void submit(value)} openRun={run => void openRun(run)} go={title => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}
       inspect={(type, value) => {
         const match = evidence.addresses.filter(a => type === 'IP' ? a.ip === value : (a.hosting?.routing?.response?.data?.asns ?? []).some((asn: unknown) => 'AS' + asn === value))
         if (!Details) go('Investigation')
         change({ inspector: true })
         update({ result: { title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } } })
       }}/>
-    <aside className="rail"><button className="brand-mark" title="Toggle navigation" aria-label="Toggle navigation" onClick={() => change({ expanded: !prefs.expanded })}><Radar size={23}/>{prefs.expanded && <b>RSCOPE</b>}</button>
-      <nav aria-label="Modules">{moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} title={title + (workspace ? '' : ' (planned)')} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, ['Infrastructure', 'JSON'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}>
-        <Icon size={17}/>{prefs.expanded && <span>{title}{!workspace && <small>Planned</small>}</span>}
+    <aside className="rail"><button className="brand-mark" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}><Radar size={23}/><b>RSCOPE</b></button>
+      <nav aria-label="Modules"> {moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}>
+        <Icon size={18}/>
       </button>)}</nav>
-      <button className="rail-toggle" title="Toggle navigation" aria-label="Toggle navigation" onClick={() => change({ expanded: !prefs.expanded })}>{prefs.expanded ? <ChevronLeft/> : <ChevronRight/>}</button>
+      <button className="rail-toggle" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}>{prefs.expanded ? <ChevronLeft/> : <ChevronRight/>}</button>
     </aside>
     <div className="surface">
-      <header className="toolbar"><div className="identity"><strong>RSCOPE</strong><span>Workspace</span></div>
-        <form onSubmit={e => { e.preventDefault(); if (ready && !active) void submit() }}><Search size={16}/><input aria-label="Public domain" value={input} placeholder="Enter a domain, e.g. example.com" onChange={e => setInput(e.target.value)} required/><button disabled={!ready || !!active}>Investigate <ArrowUpRight size={13}/></button></form>
-        {active && <button onClick={() => { void invoke('cancel', { id: active }).catch(e => setError(String(e))) }}>Cancel</button>}
-        <div className="layout-tools"><button className="search-shortcut" aria-label="Global search" onClick={() => setPalette(true)}><Search/> <kbd>Ctrl K</kbd></button><button title="Toggle inspector" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button><button title="Toggle activity panel" aria-label="Toggle activity panel" aria-pressed={prefs.bottom} onClick={() => change({ bottom: !prefs.bottom })}><PanelBottom/></button></div>
+      <header className="toolbar">
+        <div className="workspace-tools"><WorkspaceTabs/><button className="icon-button" aria-label="Open workspace" onClick={() => { setPaletteQuery(''); setPalette(true) }}><Plus size={16}/></button></div>
+        <form onSubmit={e => { e.preventDefault(); if (ready && !active) { if (input.trim().includes('.') && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(input.trim())) void submit(); else { setPaletteQuery(input.trim()); setPalette(true) } } }}>
+          <Search size={17}/><input aria-label="Public domain" value={input} placeholder="Enter a domain, IP, ASN, or command" onChange={e => setInput(e.target.value)} required/>
+          <button type="button" className="shortcut-key" aria-label="Global search" onClick={() => { setPaletteQuery(''); setPalette(true) }}><kbd>Ctrl + K</kbd></button>
+          <button className="icon-button" aria-label="Investigate" disabled={!ready || !!active}><ArrowUpRight size={16}/></button>
+        </form>
+        <div className="layout-tools">
+          {active && <button className="icon-button" aria-label="Cancel" onClick={() => { void invoke('cancel', { id: active }).catch(e => setError(String(e))) }}><Square size={15}/></button>}
+          <button className="icon-button" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button>
+          <button className="icon-button" aria-label="Toggle activity panel" aria-pressed={prefs.bottom} onClick={() => change({ bottom: !prefs.bottom })}><PanelBottom/></button>
+          <button className="icon-button" aria-label="Open settings" onClick={() => go('Settings')}><Settings2 size={16}/></button>
+        </div>
       </header>
+      <div className="toolbar-hint" aria-live="polite"><span>{hint || module}</span></div>
       {error && <div className="error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={14}/></button></div>}
-      <WorkspaceTabs/>
       <div className="body">
         <main><div className="module-content" id="workspace-panel" role="tabpanel" key={tabId}>{Workspace ? <Workspace prefs={prefs} change={change}/> : <section className="page"><h1>{module}</h1><p>This module is planned.</p></section>}</div>
         {prefs.bottom && Bottom && <section className="bottom" style={{ height: prefs.height }}>
@@ -164,7 +178,7 @@ export function App() {
           }} onPointerDown={e => { e.currentTarget.setPointerCapture(e.pointerId); e.currentTarget.dataset.start = String(e.clientY + prefs.height) }} onPointerMove={e => { if (e.currentTarget.hasPointerCapture(e.pointerId)) change({ height: Math.min(400, Math.max(100, Number(e.currentTarget.dataset.start) - e.clientY)) }) }}/>
           <Bottom/>
         </section>}</main>
-        {prefs.inspector && <aside className="inspector"><div className="panel-heading"><List size={15}/> Inspector<button title="Collapse inspector" aria-label="Collapse inspector" onClick={() => change({ inspector: false })}><ChevronDown size={15}/></button></div>{Details ? <Details/> : <div className="empty">No module selection</div>}</aside>}
+        {prefs.inspector && <aside className="inspector"><div className="panel-heading"><List size={15}/> Inspector<button aria-label="Collapse inspector" onClick={() => change({ inspector: false })}><ChevronDown size={15}/></button></div>{Details ? <Details/> : <div className="empty">No module selection</div>}</aside>}
       </div>
       <footer><span><i className={running ? 'running' : 'ok'}/>{running ? 'Investigation in progress' : 'Local workspace'}</span><span>RSCOPE 0.1.0</span></footer>
     </div>

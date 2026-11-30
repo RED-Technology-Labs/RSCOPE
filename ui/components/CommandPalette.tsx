@@ -3,7 +3,7 @@ import { Search } from 'lucide-react'
 import type { Run } from '../../modules/core-types/model'
 
 type Result = { title: string; detail?: string; kind: string; action: () => void; disabled?: boolean }
-type Props = { open: boolean; close: () => void; workspaces: string[]; runs: Run[]; addresses: string[]; asns: string[]; recent: string[]; ready: boolean; investigate: (name: string) => void; openRun: (run: Run) => void; go: (title: string) => void; inspect: (type: string, value: string) => void }
+type Props = { open: boolean; initialQuery?: string; close: () => void; workspaces: string[]; runs: Run[]; addresses: string[]; asns: string[]; recent: string[]; ready: boolean; investigate: (name: string) => void; openRun: (run: Run) => void; go: (title: string) => void; inspect: (type: string, value: string) => void }
 
 export function CommandPalette(p: Props) {
   const dialog = useRef<HTMLDialogElement>(null)
@@ -14,12 +14,12 @@ export function CommandPalette(p: Props) {
     const element = dialog.current
     if (!element) return
     if (p.open) {
-      element.showModal()
-      setQuery('')
+      if (!element.open) element.showModal()
+      setQuery(p.initialQuery ?? '')
       setIndex(0)
       input.current?.focus()
     } else element.close()
-  }, [p.open])
+  }, [p.open, p.initialQuery])
   const results = useMemo(() => {
     const value = query.trim()
     const needle = value.toLowerCase()
