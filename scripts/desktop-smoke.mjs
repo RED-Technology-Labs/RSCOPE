@@ -43,7 +43,7 @@ async function js(expression) {
 }
 async function start() {
   child = spawn(executable, [], {
-    env: { ...process.env, RSCOPE_TEST_DATA_DIR: profile, WEBVIEW2_USER_DATA_FOLDER: join(profile, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port },
+    env: { ...process.env, RSCOPE_DATA_DIR: profile, WEBVIEW2_USER_DATA_FOLDER: join(profile, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port },
     windowsHide: false,
     stdio: 'ignore',
   })
@@ -72,13 +72,25 @@ async function start() {
   })
   await send('Runtime.enable')
   await waitFor(() => js('!!document.querySelector(".toolbar form .icon-button:not(:disabled)")'), 'Toolbar did not initialize.')
+  if (process.env.RSCOPE_EXPECT_VERSION) {
+    assert.equal(await invoke('plugin:app|version'), process.env.RSCOPE_EXPECT_VERSION)
+    assert(await js(`document.querySelector('footer').textContent.endsWith(${JSON.stringify(process.env.RSCOPE_EXPECT_VERSION)})`))
+  }
 }
-async function stop() {
+async function stop(requireGraceful = false) {
   socket?.close()
   if (child && child.exitCode === null && child.signalCode === null) {
     const exit = once(child, 'exit')
-    child.kill()
-    await exit
+    const closer = spawn('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command',
+      `$app = Get-Process -Id ${child.pid} -ErrorAction SilentlyContinue; if ($app) { [void]$app.CloseMainWindow() }`],
+    { windowsHide: true, stdio: 'ignore' })
+    const closed = await Promise.race([exit.then(([code]) => code === 0), delay(8_000, false, { ref: false })])
+    if (!closed && child.exitCode === null && child.signalCode === null) {
+      child.kill()
+      await exit
+    }
+    if (closer.exitCode === null && closer.signalCode === null) closer.kill()
+    if (requireGraceful) assert(closed, 'Desktop application did not close normally.')
   }
 }
 async function click(label) {
@@ -145,12 +157,14 @@ try {
   await start()
   await click('Settings')
   await js('document.querySelector(".setting input").click()')
+  await waitFor(async () => (await invoke('preferences')).geo === false, 'Startup location preference did not persist.')
   await click('Investigation')
   assert(await waitFor(() => js('!!document.querySelector("canvas")?.getContext("webgl2")'), 'WebGL 2 globe unavailable.'))
+  await waitFor(() => js('document.querySelector(".scene-foot")?.textContent.includes("Public location unavailable")'), 'Local map marker did not clear.')
   if (await js(`!!document.querySelector('[aria-label="Pause rotation"]')`)) await click('Pause rotation')
   await exerciseCamera()
   await delay(1100)
-  await screenshot('globe')
+  await screenshot('overview')
   await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "continent"'), 'Distant globe labels did not collapse.')
   const center = await js('(() => { const r = document.querySelector("canvas").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()')
   const zoom = async () => send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...center, deltaX: 0, deltaY: -120 })
@@ -159,11 +173,9 @@ try {
   for (let i = 0; i < 12 && await js('document.querySelector(".geographic-labels").dataset.lod !== "city"'); i++) { await zoom(); await delay(125) }
   await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "city"'), 'Close globe city detail did not activate.', 7_000)
   await waitFor(() => js('!!document.querySelector(".geographic-labels[data-lod=city] span:not([hidden])")'), 'Expected populated-place labels at the initial camera position.', 5_000)
-  await screenshot('globe-close')
   await click('Reset camera')
   await click('Resume rotation')
   await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "continent"'), 'Camera reset did not restore distant globe.')
-  await screenshot('globe')
   await key('body', 'k', { ctrlKey: true })
   await waitFor(() => js('!!document.querySelector(".command-palette[open] input:focus")'), 'Ctrl+K did not focus global search.')
   await enter('.command-input input', 'Globe')
@@ -280,6 +292,17 @@ try {
   assert(find('DNS').data.observations.some(row => row.type === 'NS' && row.answers?.length), 'Expected an observed NS record.')
   assert(find('Web').data.https.chain.some(row => row.certificate?.validity === 'valid'), 'Expected valid TLS leaf evidence.')
   for (const ip of distinctAddresses) assert(await js(`document.querySelector(".domain-meta").textContent.includes(${JSON.stringify(ip)})`), 'Address absent from investigation header: ' + ip)
+  await screenshot('investigation')
+  if (process.env.RSCOPE_SCREENSHOT_DIR) {
+    await js(`document.querySelector('.domain-tools button[aria-label="Globe"]').click()`)
+    await waitFor(() => js(`document.querySelector('.tabs [aria-selected=true]')?.textContent === 'Globe' && !!document.querySelector('.scene canvas')`), 'Saved globe did not open.')
+    if (geoHosts.length) {
+      await waitFor(() => js(`document.querySelector('.scene-foot')?.textContent.includes('GeoIP relationships')`), 'Saved location evidence did not render.')
+    }
+    await delay(300)
+    await screenshot('globe')
+    await click('Investigation')
+  }
   for (const view of ['DNS Records','IP & ASN','HTTP / HTTPS','TLS Certificates','Technology','Subdomains','Mail','Evidence']) {
     await click(view)
     await waitFor(() => js('document.querySelector(".domain-evidence h2")?.textContent === ' + JSON.stringify(view)), 'Contextual view did not open: ' + view)
@@ -290,6 +313,8 @@ try {
   await click('DNS Records')
   await js('document.querySelector(".domain-evidence button").click()')
   await waitFor(() => js('!!document.querySelector(".dns-answer")'), 'Contextual DNS evidence was not inspectable.')
+  if (process.env.RSCOPE_SCREENSHOT_DIR) await delay(900)
+  await screenshot('inspector')
   await click('Overview')
   await click('Investigation topology')
   assert.equal(await js('document.querySelector(".rail nav [aria-current=page]")?.dataset.navigationId'), 'investigations')
@@ -302,7 +327,7 @@ try {
   await waitFor(() => js('document.querySelector(".inspection h2")?.textContent === "example.com"'), 'Isometric selection did not inspect evidence.', 5_000)
   await click('Reset infrastructure camera')
   await delay(900)
-  await screenshot('infrastructure')
+  await screenshot('topology')
   await click('Focus infrastructure object')
   await click('Close Investigation topology')
   await waitFor(() => js('!document.querySelector(".infrastructure canvas")'), 'Closed topology retained a canvas.')
@@ -314,9 +339,16 @@ try {
   await waitFor(() => js('document.querySelector(".json-tree").textContent.includes("example.com")'), 'JSON search missed observed evidence.')
   await click('Formatted')
   await waitFor(() => js('document.querySelector(".json-raw")?.value.includes("example.com")'), 'JSON worker did not format evidence.')
+  if (process.env.RSCOPE_SCREENSHOT_DIR) {
+    await enter('.json-tools input', '')
+    await screenshot('json-explorer')
+  }
   await click('Raw')
   await waitFor(() => js('document.querySelector(".json-raw")?.value.startsWith("[{")'), 'Raw JSON was unavailable.')
   await click('Close JSON')
+  await click('History')
+  await waitFor(() => js('!!document.querySelector(".history-row")?.textContent.includes("example.com")'), 'Completed run absent from History.')
+  await screenshot('history')
   await click('Investigation')
   await js('document.querySelector(".event-list").scrollTop = 45')
   await waitFor(() => js('document.querySelector(".event-list").dataset.scrolling === "true"'), 'Scrolling did not reveal the scrollbar.')
@@ -387,7 +419,7 @@ try {
   await click('example.com')
   await click('View JSON')
   await waitFor(async () => (await invoke('preferences')).tabId?.includes('JSON'), 'Workspace preferences did not persist.')
-  await stop()
+  await stop(true)
   await start()
   await waitFor(() => js('document.querySelector(".json-view header span")?.textContent.match(/^[1-9]/)?.[0]'), 'Saved JSON tab did not restore.')
   assert((await invoke('history')).some(r => r.id === run.id && r.status === 'completed'))

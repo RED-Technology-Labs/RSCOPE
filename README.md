@@ -1,82 +1,81 @@
-# RSCOPE
+<p align="center"><img src="assets/icons/rscope-metal.png" width="112" alt="R-SCOPE logo"></p>
 
-RSCOPE is a local-first Windows desktop workspace for public domain investigation. The interactive globe, history and workspace shell run locally. Collectors need internet access to retrieve fresh observations.
+# R-SCOPE
+
+**Explore, understand, and investigate digital infrastructure.**
+
+![Release v0.1.6-alpha](https://img.shields.io/badge/release-v0.1.6--alpha-42474b)
+![Windows x64](https://img.shields.io/badge/Windows-x64-42474b)
+[![MIT license](https://img.shields.io/badge/license-MIT-42474b)](LICENSE)
+
+R-SCOPE is a local-first Windows desktop application for evidence-based domain investigation. Enter a public hostname once and explore the DNS, registration, hosting, HTTP, TLS and mail observations in one workspace. Saved investigations stay in a local SQLite database. Live investigations use network sources, and some requests go directly to the target.
+
+This is the first public alpha, intended for evaluation. The application and data interfaces are under active development. Treat results as research evidence with source, time and coverage limitations.
 
 ## Screenshots
 
-![Metallic globe and investigation workspace](docs/design/screenshots/globe.png)
+The screenshots show the Windows application and recorded evidence from a public `example.com` investigation.
 
-![Isometric topology from an example.com investigation](docs/design/screenshots/infrastructure.png)
+[![R-SCOPE investigation workspace](docs/screenshots/investigation.png)](docs/screenshots/investigation.png)
 
-![3D Timeline from the same public investigation](docs/design/screenshots/timeline.png)
+| Explore | Inspect | Revisit |
+| --- | --- | --- |
+| [Geographic globe](docs/screenshots/globe.png) | [DNS inspector](docs/screenshots/inspector.png) | [Investigation history](docs/screenshots/history.png) |
+| [Logical topology](docs/screenshots/topology.png) | [JSON Explorer](docs/screenshots/json-explorer.png) | [Investigation timeline](docs/screenshots/timeline.png) |
+| [Initial workspace](docs/screenshots/overview.png) | | |
 
-The approved interface and globe and the two baseline screenshots were reviewed from the supplied chat attachment. The separately named reference PNGs are absent from the repository. Set `RSCOPE_SCREENSHOT_DIR` to an existing folder before running the Windows smoke test to capture the current globe, logical infrastructure and 3D timeline.
+## Current features
 
-## Workspace features
+- Investigate public hostnames using recursive DNS, RDAP registration, public-IP and routing enrichment, bounded HTTP and HTTPS metadata, and mail-related DNS records.
+- Inspect DNS answers and TTLs, HTTP headers and redirects, a verified HTTPS peer leaf certificate when available, and indicative technologies from observed resources and headers.
+- See approximate public-IP locations on the globe and evidence-backed relationships in logical topology. Explore recorded stage timing with the 2D or 3D timeline and replay.
+- Open saved runs, compare observations for the same hostname, and inspect, copy or export the recorded event data in the JSON Explorer.
+- The Rust core persists normalized DNS and Web entities, observations and relationships alongside the event history. TLS and technology signals use the same evidence model. A versioned, referenced snapshot is available over desktop IPC.
 
-- Use Ctrl+K for domain queries, local IP and ASN evidence, saved runs and workspace commands.
-- Open the tab context menu with right-click or Shift+F10. Use arrow keys, Home and End to switch tabs.
-- The domain header lists distinct IPv4 and IPv6 observations, measured response-header timing and indicative proxy or CDN headers. Select an address to inspect its supporting evidence.
-- Open Infrastructure, 3D Timeline or View JSON from a live or saved domain run. The timeline defaults to 2D and offers a 3D toggle, replay, speed, scrubbing and stage evidence. The isometric view shows logical evidence and supports selection, pan, zoom and focus. The JSON explorer supports tree search, raw and formatted views, clipboard and JSON export.
-- Zoom the globe for country borders and labels, then city labels. Geographic data ships with the app.
+Source failures are recorded independently. GeoIP is approximate, topology is logical, and CT and registry coverage depend on availability. TLS covers the observed peer leaf. JSON Explorer exports recorded event data. A portable unified snapshot with embedded evidence and verified import is planned. Live collection requires connectivity but no R-SCOPE account or API key.
 
-## Run on Windows
+## Getting started
 
-Install Node.js 22.18 or newer, Rust for MSVC, Visual Studio Build Tools with Desktop development with C++, and Microsoft Edge WebView2 Runtime. Run these commands from this folder.
+Download the Windows x64 setup executable and `SHA256SUMS.txt` from [v0.1.6-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.6-alpha). Check the file hash against the published checksum, run setup, then launch **R-SCOPE** from the Start menu. The installer was verified on Windows 11 x64.
 
 ```powershell
+Get-FileHash .\R-SCOPE_0.1.6_x64-setup.exe -Algorithm SHA256
+```
+
+This alpha installer is unsigned. Windows may show a reputation warning. Setup uses Microsoft Edge WebView2 and may need internet access to install that runtime.
+
+### Build from source
+
+On Windows x64, use a supported Node.js release (22.18 or newer), npm, Git, and the Rust and C++ toolchain described in the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows). Install WebView2 if needed.
+
+```powershell
+git clone https://github.com/RED-Technology-Labs/RSCOPE.git
+cd RSCOPE
 npm ci
 npm run tauri -- dev
 ```
 
-To build and start a standalone desktop executable with the frontend embedded:
+`npm run tauri -- build` builds the optimized desktop application and NSIS setup executable. The installer is under `target/release/bundle/nsis/` for the default native target.
 
-```powershell
-npm run tauri -- build --debug --no-bundle
-Start-Process .\target\debug\rscope.exe
-```
+Enter `example.com` in the toolbar to start. Open a completed stage to inspect its evidence, or open History to revisit a saved run.
 
-For an optimized executable, omit `--debug` and use `target\release\rscope.exe`. Windows is the supported test platform. The app uses Tauri cross-platform APIs, but Linux packaging and execution need separate verification.
+## Project goals and architecture
 
-## Investigate a domain
+R-SCOPE brings evidence from domains, addresses, services and infrastructure into a single local workspace. The project prioritizes provenance, visual exploration, interoperability with public data and open-source tooling, and clear boundaries for authorized network measurement. The same evidence can help researchers and learners understand how infrastructure fits together.
 
-Enter a hostname such as `example.com` in the toolbar. Open any completed stage or event to inspect its evidence. Relationships exposes DNS answers, address observations and Certificate Transparency entries. Select a globe marker to inspect the GeoIP observation. Drag to orbit, scroll to zoom and right-drag to pan. In History, open a saved run or select a baseline to compare two completed runs for the same domain. Use Timeline to replay stored events. Settings controls the startup public-IP lookup.
+Tauri 2 connects a Rust collector and SQLite storage to a React and TypeScript desktop UI built with Vite. Three.js and React Three Fiber render the globe, topology and 3D timeline. The domain engine, storage engine and desktop adapters live in separate modules. [Architecture](docs/ARCHITECTURE.md) · [Data model](docs/DATA_MODEL.md)
 
-## Architecture
+## Coming Soon
 
-- React, TypeScript, Vite, Tailwind CSS and Zustand implement the desktop shell. The module registry in `ui/layout/App.tsx` connects navigation to workspace, inspector and activity components. Future modules are marked Planned.
-- Three.js, React Three Fiber and Drei render the globe, camera controls and geographic relationships. Land geometry comes from the bundled Natural Earth world-atlas dataset. GeoIP markers identify approximate public-IP locations. Arcs illustrate relationships and carry no network-path measurement.
-- Tauri 2 exposes typed command boundaries to the Rust core. Collectors run concurrently with request limits, timeouts and cancellation. Each committed event is emitted to the frontend with a run ID, sequence and UTC timestamp.
-- SQLite stores the event stream, run summaries and preferences in the Tauri app-local data directory under `com.rscope.desktop`. Schema versioning uses SQLite `user_version`. Event streams serve as investigation snapshots. No accounts, API keys or remote database are required.
+- **Internet intelligence** · Broader subdomain, CT, IP and routing context, plus expanded local technology fingerprinting.
+- **Defensive security intelligence** · Advisory correlation, including CISA KEV, with explicit scope and evidence for authorized workflows.
+- **Infrastructure and observability** · Authorized host, container and service inventory, and later metrics, logs and alerts.
+- **Visualization and interoperability** · Shared graph projections, improved timelines and portable investigation import and export.
 
-## Current sources and coverage
+These are planned areas. [Roadmap](docs/ROADMAP.md)
 
-| Stage | Evidence |
-| --- | --- |
-| DNS | Google Public DNS and Cloudflare recursive views for A, AAAA, CNAME, MX, NS, TXT, SOA and CAA, including answers, TTL, status and timing |
-| Registration | IANA RDAP bootstrap and registry response, including public status, dates, nameservers and registrar data when returned |
-| Hosting | Up to six public IPs, Google PTR, ipwho.is approximate geography and organization, and RIPEstat route prefix and origin ASN |
-| Web | HTTP and HTTPS, bounded same-host redirects, timings and headers, redacted cookie values, sampled response bytes, robots.txt, referenced HTML resources and evidence-backed technology indicators |
-| Certificates | HTTPS peer leaf certificate and passive crt.sh subdomain names with logged certificate references and up to eight DNS resolution attempts |
-| Mail | MX, TXT, DMARC, MTA-STS and TLS-RPT DNS observations |
+## Responsible use and contributing
 
-Each collector can report unavailable evidence independently. Cross-host redirects are recorded and stop collection. Direct web requests use validated public DNS addresses. Changes compare DNS and mail answers, IPs, CT names and available web technology and certificate evidence. There is no scheduled monitoring.
+Public-source lookups and direct HTTP or TLS measurements are separate kinds of activity. Use R-SCOPE within your authorization and respect provider policies. A discovered address, subdomain or CDN relationship does not grant authorization to test it.
 
-Current gaps include WHOIS fallback, third-party history, reputation feeds, active port and service discovery, SMTP negotiation, DKIM selector workflows, a web crawler, vulnerability-feed correlation, and full TLS chain and cipher enumeration. The relationship view is derived from stored evidence. It has no separate graph database or normalized entity tables.
-
-## Tests
-
-```powershell
-npm run build
-node --test scripts/evidence.test.mjs scripts/timeline.test.mjs
-cargo test --workspace
-npm run tauri -- build --debug --no-bundle
-node scripts/desktop-smoke.mjs
-```
-
-The Windows smoke test starts the built desktop executable, checks toolbar hints, sidebar motion, scrollbar idle, search, tabs, globe and zoom levels, submits a real public investigation, checks JSON, topology and 3D timeline, cancels a second run, and restarts to verify stored evidence and replay. It uses a temporary local database, WebView profile and localhost debugging port, leaving the normal app profile intact. DNS, RDAP and HTTPS assertions require reachable public sources.
-
-
-## Project documentation
-
-[Architecture](docs/ARCHITECTURE.md) ? [Folders](docs/FOLDER_STRUCTURE.md) ? [Design system](docs/DESIGN_SYSTEM.md) ? [UI and UX](docs/UI_UX_GUIDELINES.md) ? [3D engine](docs/3D_ENGINE.md) ? [Domain investigation](docs/DOMAIN_INVESTIGATION.md) ? [Data model](docs/DATA_MODEL.md) ? [Coding standards](docs/CODING_STANDARDS.md) ? [Git workflow](docs/GIT_WORKFLOW.md) ? [Roadmap](docs/ROADMAP.md) ? [Decisions](docs/decisions) ? [Agent instructions](AGENTS.md)
+Feedback, bug reports and contributions are welcome. Read the [contributor guide](CONTRIBUTING.md) and [security reporting policy](SECURITY.md). R-SCOPE is distributed under the [MIT License](LICENSE).

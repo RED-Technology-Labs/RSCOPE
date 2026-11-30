@@ -1,0 +1,17 @@
+name: Feature request
+description: Suggest an evidence, workflow, or usability improvement
+title: "[Feature] "
+body:
+  - type: textarea
+    id: use-case
+    attributes:
+      label: Use case and current gap
+    validations:
+      required: true
+  - type: textarea
+    id: proposal
+    attributes:
+      label: Proposed behavior
+      description: Include relevant sources or scope considerations when applicable.
+    validations:
+      required: true

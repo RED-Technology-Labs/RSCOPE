@@ -1,4 +1,5 @@
 import { ProductSidebar } from '../components/ProductSidebar'
+import { version } from '../../package.json'
 import { investigationViews } from '../app/product-navigation'
 import { TimelineWorkspace } from '../features/timeline/TimelineWorkspace'
 import { ToolbarHint } from './ToolbarHint'
@@ -188,7 +189,7 @@ export function App() {
         </section>}</main>
         {inspectorOpen && <aside className="inspector"><div className="panel-heading"><List size={15}/> Inspector<button aria-label="Collapse inspector" onClick={() => update({ inspectorOpen: false })}><ChevronDown size={15}/></button></div>{Details ? <Details/> : <div className="empty">No module selection</div>}</aside>}
       </div>
-      <footer><span><i className={running ? 'running' : 'ok'}/>{running ? 'Investigation in progress' : 'Local workspace'}</span><span>RSCOPE 0.1.0</span></footer>
+      <footer><span><i className={running ? 'running' : 'ok'}/>{running ? 'Investigation in progress' : 'Local workspace'}</span><span>R-SCOPE {version}</span></footer>
     </div>
   </div>
 }

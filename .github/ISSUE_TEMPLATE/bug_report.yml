@@ -1,0 +1,26 @@
+name: Bug report
+description: Report a reproducible problem in R-SCOPE
+title: "[Bug] "
+body:
+  - type: input
+    id: environment
+    attributes:
+      label: R-SCOPE version and Windows version
+    validations:
+      required: true
+  - type: textarea
+    id: reproduction
+    attributes:
+      label: Steps to reproduce
+      description: Use a public or synthetic target and redact personal information.
+    validations:
+      required: true
+  - type: textarea
+    id: behavior
+    attributes:
+      label: Expected and actual behavior
+    validations:
+      required: true
+  - type: markdown
+    attributes:
+      value: "For vulnerabilities, use the [security policy](https://github.com/RED-Technology-Labs/RSCOPE/blob/main/SECURITY.md)."

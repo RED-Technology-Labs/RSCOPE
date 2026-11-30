@@ -1,6 +1,9 @@
 [package]
 name = "rscope"
-version = "0.1.0"
+version = "0.1.6"
+description = "Local-first digital infrastructure investigation"
+repository = "https://github.com/RED-Technology-Labs/RSCOPE"
+license = "MIT"
 edition = "2021"
 build = "build.rs"
 autobins = false

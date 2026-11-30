@@ -1,6 +1,6 @@
 {
-  "productName": "RSCOPE",
-  "version": "0.1.0",
+  "productName": "R-SCOPE",
+  "version": "0.1.6",
   "identifier": "com.rscope.desktop",
   "build": {
     "beforeDevCommand": {
@@ -18,7 +18,7 @@
     "windows": [
       {
         "label": "main",
-        "title": "RSCOPE",
+        "title": "R-SCOPE",
         "width": 1440,
         "height": 920,
         "minWidth": 960,
@@ -30,7 +30,19 @@
     }
   },
   "bundle": {
-    "active": false,
+    "active": true,
+    "targets": ["nsis"],
+    "publisher": "RED Technology Labs",
+    "shortDescription": "Local-first digital infrastructure investigation",
+    "resources": {
+      "../LICENSE": "LICENSE"
+    },
+    "windows": {
+      "nsis": {
+        "installMode": "currentUser",
+        "installerIcon": "icons/icon.ico"
+      }
+    },
     "icon": [
       "icons/icon.ico"
     ]
