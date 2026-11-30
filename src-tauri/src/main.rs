@@ -258,7 +258,7 @@ mod tests {
     #[test]
     fn domain_validation() {
         assert_eq!(domain(" EXAMPLE.COM. ").unwrap(), "example.com");
-        assert_eq!(domain("bÃ¼cher.de").unwrap(), "xn--bcher-kva.de");
+        assert_eq!(domain("b\u{00fc}cher.de").unwrap(), "xn--bcher-kva.de");
         for input in [
             "https://example.com",
             "127.0.0.1",
