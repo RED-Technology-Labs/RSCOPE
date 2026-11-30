@@ -16,13 +16,13 @@ This is the first public alpha, intended for evaluation. The application and dat
 
 The screenshots show the Windows application and recorded evidence from a public `example.com` investigation.
 
-[![R-SCOPE investigation workspace](docs/screenshots/investigation.png)](docs/screenshots/investigation.png)
+[![R-SCOPE 3D topology with DNS resolvers, IPv4 and IPv6 relationships, TLS certificate evidence, and the collector event log](docs/screenshots/release-overview.png)](docs/screenshots/release-overview.png)
 
 | Explore | Inspect | Revisit |
 | --- | --- | --- |
 | [Geographic globe](docs/screenshots/globe.png) | [DNS inspector](docs/screenshots/inspector.png) | [Investigation history](docs/screenshots/history.png) |
 | [Logical topology](docs/screenshots/topology.png) | [JSON Explorer](docs/screenshots/json-explorer.png) | [Investigation timeline](docs/screenshots/timeline.png) |
-| [Initial workspace](docs/screenshots/overview.png) | | |
+| [Initial workspace](docs/screenshots/overview.png) | [Completed investigation](docs/screenshots/investigation.png) | |
 
 ## Current features
 

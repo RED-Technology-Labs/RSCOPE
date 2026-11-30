@@ -328,6 +328,12 @@ try {
   await click('Reset infrastructure camera')
   await delay(900)
   await screenshot('topology')
+  if (process.env.RSCOPE_SCREENSHOT_DIR) {
+    await click('HTTP endpoint')
+    await waitFor(() => js('document.querySelector(".inspection h2")?.textContent === "HTTP endpoint"'), 'HTTP evidence did not open in topology.')
+    await delay(400)
+    await screenshot('release-overview')
+  }
   await click('Focus infrastructure object')
   await click('Close Investigation topology')
   await waitFor(() => js('!document.querySelector(".infrastructure canvas")'), 'Closed topology retained a canvas.')
