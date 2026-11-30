@@ -1,6 +1,6 @@
 # Contributing to R-SCOPE
 
-Start with the [README](README.md) for Windows prerequisites and local setup. For a bug, open an issue with the R-SCOPE version, Windows version, steps to reproduce, and expected and actual behavior. Use a public or synthetic target and redact credentials and private evidence. For a feature, describe the use case, current gap and expected data source or workflow. Use the [security policy](SECURITY.md) for vulnerabilities.
+Start with the [README](README.md) for platform prerequisites and local setup. For a bug, open an issue with the R-SCOPE version, operating system and architecture, steps to reproduce, and expected and actual behavior. Use a public or synthetic target and redact credentials and private evidence. For a feature, describe the use case, current gap and expected data source or workflow. Use the [security policy](SECURITY.md) for vulnerabilities.
 
 ## Development
 
@@ -17,7 +17,7 @@ node --test scripts/evidence.test.mjs scripts/timeline.test.mjs scripts/navigati
 npm run build
 ```
 
-For changes to desktop workflows, build the application and run `node scripts/desktop-smoke.mjs target/release/rscope.exe`. The smoke test uses a temporary profile and a controlled public target. Live checks depend on DNS, RDAP and HTTPS availability.
+On Windows, build the application and run `node scripts/desktop-smoke.mjs target/release/rscope.exe`. The smoke test uses a temporary profile and a controlled public target. Live checks depend on DNS, RDAP and HTTPS availability. The [desktop packaging workflow](.github/workflows/desktop-packages.yml) builds native packages and checks startup on Linux and macOS.
 
 Set `RSCOPE_EXPECT_VERSION` to verify the application version and `RSCOPE_SCREENSHOT_DIR` to an existing folder to capture the verified workspaces. The smoke test uses an absolute `RSCOPE_DATA_DIR` override to keep its SQLite database separate from the standard app profile.
 

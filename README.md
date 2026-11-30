@@ -6,9 +6,11 @@
 
 ![Release v0.1.6-alpha](https://img.shields.io/badge/release-v0.1.6--alpha-42474b)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-42474b)
+![Linux x64 and ARM64](https://img.shields.io/badge/Linux-x64%20%7C%20ARM64-42474b)
+![macOS Intel and Apple Silicon](https://img.shields.io/badge/macOS-Intel%20%7C%20Apple%20Silicon-42474b)
 [![MIT license](https://img.shields.io/badge/license-MIT-42474b)](LICENSE)
 
-R-SCOPE is a local-first Windows desktop application for evidence-based domain investigation. Enter a public hostname once and explore the DNS, registration, hosting, HTTP, TLS and mail observations in one workspace. Saved investigations stay in a local SQLite database. Live investigations use network sources, and some requests go directly to the target.
+R-SCOPE is a local-first desktop application for evidence-based domain investigation. Enter a public hostname once and explore the DNS, registration, hosting, HTTP, TLS and mail observations in one workspace. Saved investigations stay in a local SQLite database. Live investigations use network sources, and some requests go directly to the target.
 
 This is the first public alpha, intended for evaluation. The application and data interfaces are under active development. Treat results as research evidence with source, time and coverage limitations.
 
@@ -36,17 +38,23 @@ Source failures are recorded independently. GeoIP is approximate, topology is lo
 
 ## Getting started
 
-Download the Windows x64 setup executable and `SHA256SUMS.txt` from [v0.1.6-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.6-alpha). Check the file hash against the published checksum, run setup, then launch **R-SCOPE** from the Start menu. The installer was verified on Windows 11 x64.
+Download the package for your operating system and CPU from [v0.1.6-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.6-alpha). Check its SHA-256 against `SHA256SUMS-desktop.txt`.
+
+| Platform | Package and installation |
+| --- | --- |
+| Windows x64 | Run the setup executable and launch **R-SCOPE** from the Start menu. Tested on Windows 11 x64. |
+| Linux x64 or ARM64 | Use DEB for Debian-based distributions, RPM for RPM-based distributions, or AppImage on a compatible glibc desktop. Linux builds use Ubuntu 22.04 as the baseline. Native packages require compatible GTK 3 and WebKitGTK 4.1. |
+| macOS Intel or Apple Silicon | Open the matching DMG and copy **R-SCOPE** to Applications. The alpha disk images are provided without Apple notarization. |
 
 ```powershell
 Get-FileHash .\R-SCOPE_0.1.6_x64-setup.exe -Algorithm SHA256
 ```
 
-This alpha installer is unsigned. Windows may show a reputation warning. Setup uses Microsoft Edge WebView2 and may need internet access to install that runtime.
+The Windows installer is unsigned and may show a reputation warning. Setup uses Microsoft Edge WebView2 and may need internet access to install that runtime.
 
 ### Build from source
 
-On Windows x64, use a supported Node.js release (22.18 or newer), npm, Git, and the Rust and C++ toolchain described in the [Tauri Windows prerequisites](https://v2.tauri.app/start/prerequisites/#windows). Install WebView2 if needed.
+Use a supported Node.js release (22.18 or newer), npm, Git, Rust, and the [Tauri prerequisites](https://v2.tauri.app/start/prerequisites/) for your operating system. Linux builds need the GTK and WebKitGTK development libraries. macOS builds need the Xcode command-line tools.
 
 ```powershell
 git clone https://github.com/RED-Technology-Labs/RSCOPE.git
@@ -55,7 +63,7 @@ npm ci
 npm run tauri -- dev
 ```
 
-`npm run tauri -- build` builds the optimized desktop application and NSIS setup executable. The installer is under `target/release/bundle/nsis/` for the default native target.
+`npm run tauri -- build` builds the optimized native desktop application and its platform packages. The packages are under `target/release/bundle/` for the default native target.
 
 Enter `example.com` in the toolbar to start. Open a completed stage to inspect its evidence, or open History to revisit a saved run.
 
