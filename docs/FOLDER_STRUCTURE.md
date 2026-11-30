@@ -1,14 +1,26 @@
 ﻿# Folder structure
 
 ```text
-src/                 React, Zustand, styles and Three.js
+src/
+  app/                      Workspace identity and IPC-backed navigation
+  features/
+    explorer/               JSON tree and serialization worker
+    history/                Saved runs and snapshot comparison
+    infrastructure/         Evidence-to-topology projection and workspace
+    investigation/           Live stages, evidence projection and activity
+  scene3d/                   Globe, vector boundaries, offline labels, isometric scene
+  ui/                        Shared workspace controls and theme
 src-tauri/
-  src/               Tauri commands, Rust orchestration and collectors
-  capabilities/      Desktop IPC permissions
-  icons/             Windows icon
-scripts/             Desktop smoke checks
-docs/                Architecture, product and engineering guides
-  decisions/         Architecture decision records
+  src/
+    main.rs                  Desktop setup and thin IPC commands
+    investigation.rs         Run orchestration and publication
+    sources.rs               Network collectors
+    storage.rs               SQLite schema and evidence persistence
+  capabilities/              Desktop IPC permissions
+  icons/                     Windows icon
+scripts/                     Evidence tests and desktop smoke checks
+docs/                        Engineering and product guides
+  decisions/                 Architecture decision records
 ```
 
-Keep the npm and Tauri entry points at the repository root while they serve a single application. Introduce apps or crates when there are independently reusable packages. Grow frontend folders around app composition, feature views and scene systems.
+Keep npm and Tauri entry points at the repository root while they serve one application. Add workspace packages and Rust crates when separate consumers justify the boundaries.

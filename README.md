@@ -2,9 +2,25 @@
 
 RSCOPE is a local-first Windows desktop workspace for public domain investigation. The interactive globe, history and workspace shell run locally. Collectors need internet access to retrieve fresh observations.
 
+## Screenshots
+
+![Metallic globe and investigation workspace](docs/design/screenshots/globe.png)
+
+![Isometric topology from an example.com investigation](docs/design/screenshots/infrastructure.png)
+
+The approved interface and globe and the two baseline screenshots were reviewed from the supplied chat attachment. The separately named reference PNGs are absent from the repository. Set `RSCOPE_SCREENSHOT_DIR` to an existing folder before running the Windows smoke test to capture the current globe and logical infrastructure workspace.
+
+## Workspace features
+
+- Use Ctrl+K for domain queries, local IP and ASN evidence, saved runs and workspace commands.
+- Open the tab context menu with right-click or Shift+F10. Use arrow keys, Home and End to switch tabs.
+- The domain header lists distinct IPv4 and IPv6 observations, measured response-header timing and indicative proxy or CDN headers. Select an address to inspect its supporting evidence.
+- Open Infrastructure or View JSON from a live or saved domain run. The isometric view shows logical evidence and supports selection, pan, zoom and focus. The JSON explorer supports tree search, raw and formatted views, clipboard and JSON export.
+- Zoom the globe for country borders and labels, then city labels. Geographic data ships with the app.
+
 ## Run on Windows
 
-Install Node.js 22.12 or newer, Rust for MSVC, Visual Studio Build Tools with Desktop development with C++, and Microsoft Edge WebView2 Runtime. Run these commands from this folder.
+Install Node.js 22.18 or newer, Rust for MSVC, Visual Studio Build Tools with Desktop development with C++, and Microsoft Edge WebView2 Runtime. Run these commands from this folder.
 
 ```powershell
 npm ci
@@ -50,9 +66,15 @@ Current gaps include WHOIS fallback, third-party history, reputation feeds, acti
 
 ```powershell
 npm run build
+node --test scripts/evidence.test.mjs
 cargo test --manifest-path src-tauri/Cargo.toml
 npm run tauri -- build --debug --no-bundle
 node scripts/desktop-smoke.mjs
 ```
 
-The Windows smoke test starts the built desktop executable, checks the shell and WebGL canvas, submits a real public investigation, checks cancellation, and restarts the app to verify stored evidence and replay. Close other RSCOPE windows before running it. It uses a temporary localhost WebView2 debugging port and leaves the public test runs in local history. DNS, RDAP and HTTPS assertions require reachable public sources.
+The Windows smoke test starts the built desktop executable, checks the shell, search, tabs, globe and zoom levels, submits a real public investigation, checks JSON and topology, cancels a second run, and restarts to verify stored evidence and replay. It uses a temporary local database, WebView profile and localhost debugging port, leaving the normal app profile intact. DNS, RDAP and HTTPS assertions require reachable public sources.
+
+
+## Project documentation
+
+[Architecture](docs/ARCHITECTURE.md) ? [Folders](docs/FOLDER_STRUCTURE.md) ? [Design system](docs/DESIGN_SYSTEM.md) ? [UI and UX](docs/UI_UX_GUIDELINES.md) ? [3D engine](docs/3D_ENGINE.md) ? [Domain investigation](docs/DOMAIN_INVESTIGATION.md) ? [Data model](docs/DATA_MODEL.md) ? [Coding standards](docs/CODING_STANDARDS.md) ? [Git workflow](docs/GIT_WORKFLOW.md) ? [Roadmap](docs/ROADMAP.md) ? [Decisions](docs/decisions) ? [Agent instructions](AGENTS.md)

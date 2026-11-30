@@ -2,16 +2,16 @@
 
 ## Implemented
 
-Windows shell, domain collection, event persistence, history, replay, comparisons and interactive Globe.
+Windows desktop, domain collection, DNS address evidence, local history and comparisons, interactive globe, keyboard and context-menu tabs, command palette, evidence-based isometric infrastructure, and JSON inspection.
 
 ## Partially implemented
 
-Collector coverage depends on public sources. TLS covers the verified HTTPS leaf. GeoIP describes approximate locations.
+IP and ASN search uses the current run's evidence. Topology includes observed domains, resolvers, addresses and HTTP responses, and indicative proxy evidence. Globe labels use country capital anchors and populated places. TLS covers the peer leaf certificate.
 
 ## Planned
 
-Independent IP and ASN collection, server and database inspection, and network topology and scenario workflows.
+Independent IP and ASN collection, server and database inspection, regional boundary layers, wider infrastructure discovery and scenario workflows.
 
 ## Blocked
 
-Image files for the approved references are absent from the repository. The chat attachments are available for this refinement. Some public CT requests can time out.
+The named reference PNGs are absent from the repository. The four images attached in chat were reviewed. Certificate Transparency evidence depends on crt.sh availability.
