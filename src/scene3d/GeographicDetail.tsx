@@ -1,13 +1,11 @@
-import { Html } from '@react-three/drei'
 import { useFrame } from '@react-three/fiber'
 import { useMemo, useRef, type RefObject } from 'react'
 import { Vector3, type Group, type LineSegments } from 'three'
 import { borderVertices, cartesian, globeColor } from './geography'
 import places from './places.json'
 
-export function GeographicDetail({ world }: { world: RefObject<Group | null> }) {
+export function GeographicDetail({ world, overlay }: { world: RefObject<Group | null>; overlay: RefObject<HTMLDivElement | null> }) {
   const borders = useRef<LineSegments>(null)
-  const overlay = useRef<HTMLDivElement>(null)
   const next = useRef(0)
   const vertices = useMemo(borderVertices, [])
   const labels = useMemo(() => places.map(p => ({ ...p, position: cartesian(p.lat, p.lon) })), [])
@@ -44,13 +42,8 @@ export function GeographicDetail({ world }: { world: RefObject<Group | null> }) 
       if (placed.length === 18) break
     }
   })
-  return <>
-    <lineSegments ref={borders} visible={false}>
+  return <lineSegments ref={borders} visible={false}>
       <bufferGeometry><bufferAttribute attach="attributes-position" args={[vertices, 3]}/></bufferGeometry>
       <lineBasicMaterial color={globeColor('highlight')} transparent opacity={.22} depthWrite={false}/>
-    </lineSegments>
-    <Html fullscreen zIndexRange={[0, 0]} style={{ pointerEvents: 'none' }}>
-      <div className="geographic-labels" ref={overlay} aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <span key={i} hidden/>)}</div>
-    </Html>
-  </>
+  </lineSegments>
 }

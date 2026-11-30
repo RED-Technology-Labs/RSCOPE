@@ -1,6 +1,6 @@
 import { Canvas, useFrame, useThree } from '@react-three/fiber'
 import { OrbitControls } from '@react-three/drei'
-import { Component, useEffect, useMemo, useRef, type ReactNode } from 'react'
+import { Component, useEffect, useMemo, useRef, type ReactNode, type RefObject } from 'react'
 import * as THREE from 'three'
 import { cartesian, geography, globeColor } from './geography'
 import { GeographicDetail } from './GeographicDetail'
@@ -29,8 +29,9 @@ function Connection({ from, to, animate }: { from: Point; to: Point; animate: bo
   </>
 }
 
-const initial = new THREE.Vector3(5.37, 1.26, -2.36)
-function World({ points, selected, onSelect, paused, reset, focus }: { points: Point[]; selected?: Point; onSelect: (p: Point) => void; paused: boolean; reset: number; focus: number }) {
+const initial = new THREE.Vector3(4.36, 3.65, -1.64)
+type GlobeProps = { points: Point[]; selected?: Point; onSelect: (p: Point) => void; paused: boolean; reset: number; focus: number }
+function World({ points, selected, onSelect, paused, reset, focus, overlay }: GlobeProps & { overlay: RefObject<HTMLDivElement | null> }) {
   const { camera, gl } = useThree()
   const texture = useMemo(() => geography(gl.capabilities.getMaxAnisotropy()), [gl])
   useEffect(() => () => texture.dispose(), [texture])
@@ -53,15 +54,15 @@ function World({ points, selected, onSelect, paused, reset, focus }: { points: P
     }
   })
   return <>
-    <hemisphereLight intensity={1.35} groundColor={globeColor('ocean')} />
-    <directionalLight position={[8, 7, 3]} intensity={2.05} />
-    <directionalLight position={[2, 2, -8]} intensity={.65} />
+    <hemisphereLight intensity={.85} groundColor={globeColor('ocean')} />
+    <directionalLight position={[8, 6, 5]} intensity={2.8} />
+    <directionalLight position={[2, 2, -8]} intensity={.75} />
     <group ref={world}>
       <mesh>
         <sphereGeometry args={[2.1, 144, 96]} />
-        <meshPhysicalMaterial map={texture} bumpMap={texture} bumpScale={.021} roughness={.68} metalness={.26} clearcoat={.15} clearcoatRoughness={.76} />
+        <meshPhysicalMaterial map={texture} bumpMap={texture} bumpScale={.045} roughness={.55} metalness={.26} clearcoat={.15} clearcoatRoughness={.76} />
       </mesh>
-      <GeographicDetail world={world}/>
+      <GeographicDetail world={world} overlay={overlay}/>
       {local && points.filter(p => !p.local).map(p => <Connection key={p.id} from={local} to={p} animate={!paused} />)}
       {points.map(p => <mesh key={p.id} position={cartesian(p.latitude, p.longitude, 2.115)} onClick={e => { e.stopPropagation(); onSelect(p) }}>
         <sphereGeometry args={[p.id === selected?.id ? .078 : .052, 14, 12]} />
@@ -78,8 +79,9 @@ export class SceneBoundary extends Component<{ children: ReactNode }, { failed: 
   render() { return this.state.failed ? <div className="scene-error">WebGL is unavailable. Investigation results remain accessible.</div> : this.props.children }
 }
 
-export function Globe(props: Parameters<typeof World>[0]) {
+export function Globe(props: GlobeProps) {
+  const overlay = useRef<HTMLDivElement>(null)
   return <SceneBoundary><Canvas camera={{ position: initial.toArray(), fov: 48 }} dpr={[1, 1.75]} gl={{ antialias: true }} fallback={<div className="scene-error">WebGL is unavailable.</div>}>
-    <World {...props} />
-  </Canvas></SceneBoundary>
+    <World {...props} overlay={overlay} />
+  </Canvas><div className="geographic-labels" ref={overlay} aria-hidden="true">{Array.from({ length: 18 }, (_, i) => <span key={i} hidden/>)}</div></SceneBoundary>
 }

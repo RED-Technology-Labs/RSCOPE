@@ -15,6 +15,22 @@ export function globeColor(name: string) {
   return getComputedStyle(document.documentElement).getPropertyValue('--globe-' + name).trim()
 }
 
+function unwrap(ring: number[][], anchor: number) {
+  let prior = anchor
+  const points = ring.map(([longitude, latitude]) => {
+    const lon = longitude + 360 * Math.round((prior - longitude) / 360)
+    prior = lon
+    return [lon, latitude]
+  })
+  const [firstLon] = points[0]
+  const [lastLon] = points[points.length - 1]
+  if (Math.abs(lastLon - firstLon) > 180) {
+    const north = points.reduce((sum, point) => sum + point[1], 0) > 0
+    points.push([lastLon, north ? 90 : -90], [firstLon, north ? 90 : -90])
+  }
+  return points
+}
+
 export function geography(anisotropy: number) {
   const canvas = document.createElement('canvas')
   canvas.width = 4096
@@ -23,25 +39,26 @@ export function geography(anisotropy: number) {
   context.fillStyle = globeColor('ocean')
   context.fillRect(0, 0, canvas.width, canvas.height)
   const land = feature(topology, topology.objects.land)
-  context.fillStyle = globeColor('land')
-  context.strokeStyle = globeColor('ocean')
-  context.lineWidth = 1.2
+  context.fillStyle = new THREE.Color(globeColor('ocean')).lerp(new THREE.Color(globeColor('land')), .55).getStyle()
   for (const { geometry } of land.features) {
     if (geometry.type !== 'Polygon' && geometry.type !== 'MultiPolygon') continue
     const polygons = geometry.type === 'Polygon' ? [geometry.coordinates] : geometry.coordinates
     for (const polygon of polygons) {
-      context.beginPath()
-      for (const ring of polygon) {
-        ring.forEach(([lon, lat], index) => {
-          const x = ((lon + 180) / 360) * canvas.width
-          const y = ((90 - lat) / 180) * canvas.height
-          if (index === 0) context.moveTo(x, y)
-          else context.lineTo(x, y)
-        })
-        context.closePath()
+      const anchor = polygon[0][0][0]
+      const rings = polygon.map(ring => unwrap(ring, anchor))
+      for (const offset of [-360, 0, 360]) {
+        context.beginPath()
+        for (const ring of rings) {
+          ring.forEach(([lon, lat], index) => {
+            const x = ((lon + offset + 180) / 360) * canvas.width
+            const y = ((90 - lat) / 180) * canvas.height
+            if (index === 0) context.moveTo(x, y)
+            else context.lineTo(x, y)
+          })
+          context.closePath()
+        }
+        context.fill('evenodd')
       }
-      context.fill('evenodd')
-      context.stroke()
     }
   }
   const texture = new THREE.CanvasTexture(canvas)

@@ -1,20 +1,22 @@
+import { useEvidenceRun } from './useEvidenceRun'
 import { useEffect, useState } from 'react'
 import { visible } from '../../app/workspace.service'
 import { time } from '../../model'
 import { update, useWorkspace } from '../../workspace'
 export function ActivityPanel() {
   const state = useWorkspace()
-  const events = visible(state)
+  const evidence = useEvidenceRun()
+  const events = evidence.isCurrent ? visible(state) : evidence.events
   const [mode, setMode] = useState('Events')
   const [playing, setPlaying] = useState(false)
   useEffect(() => {
-    if (!playing || state.replay === null || state.replay >= state.events.length) return
+    if (!evidence.isCurrent || !playing || state.replay === null || state.replay >= state.events.length) return
     const timeout = setTimeout(() => update({ replay: (state.replay ?? 0) + 1 }), 330)
     return () => clearTimeout(timeout)
-  }, [playing, state.replay, state.events.length])
+  }, [evidence.isCurrent, playing, state.replay, state.events.length])
   return <><div className="activity-nav">
     {['Events','Logs','Metrics','Timeline'].map(t => <button key={t} onClick={() => setMode(t)} className={t === mode ? 'chosen' : ''}>{t}</button>)}
-    {mode === 'Timeline' && <>
+    {mode === 'Timeline' && evidence.isCurrent && <>
       <button disabled={!!state.active || !state.events.length} onClick={() => { update({ replay: 0, result: null }); setPlaying(true) }}>Replay</button>
       {state.replay !== null && <><button onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Resume'}</button><button onClick={() => { update({ replay: null }); setPlaying(false) }}>Exit replay</button></>}
     </>}

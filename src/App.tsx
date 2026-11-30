@@ -24,8 +24,8 @@ import { go, loadHistory } from './app/workspace.service'
 import type { Event, Payload } from './model'
 import { update, useWorkspace } from './workspace'
 
-type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string; recent: string[] }
-const defaults: Preferences = { geo: true, expanded: false, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id, recent: [] }
+type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string; recent: string[]; lastRunId: string }
+const defaults: Preferences = { geo: true, expanded: false, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id, recent: [], lastRunId: '' }
 type ContentProps = { prefs: Preferences; change: (next: Partial<Preferences>) => void }
 type Module = { title: string; icon: LucideIcon; workspace?: ComponentType<ContentProps>; inspector?: ComponentType; activity?: ComponentType }
 const moduleRegistry: Module[] = [
@@ -47,7 +47,7 @@ function Settings({ prefs, change }: ContentProps) {
 }
 
 export function App() {
-  const { module, tabs, tabId, active, events, runs } = useWorkspace()
+  const { module, tabs, tabId, active, events, runs, id } = useWorkspace()
   const [prefs, setPrefs] = useState(defaults)
   const [loaded, setLoaded] = useState(false)
   const [ready, setReady] = useState(false)
@@ -79,6 +79,11 @@ export function App() {
       const selected = restored.find(t => t.id === saved.tabId) ?? restored.find(t => t.title === saved.module) ?? restored[0] ?? defaultTab
       setPrefs(next)
       update({ tabs: restored.length ? restored : [defaultTab], module: selected.title, tabId: selected.id })
+      if (next.lastRunId) {
+        void stored(next.lastRunId).then(events => {
+          if (alive && !useWorkspace.getState().id && events.length) update({ id: next.lastRunId, events })
+        }).catch(e => { if (alive) setError(String(e)) })
+      }
       setLoaded(true)
     }).catch(e => setError(String(e)))
     void loadHistory().catch(e => setError(String(e)))
@@ -86,9 +91,9 @@ export function App() {
   }, [])
   useEffect(() => {
     if (!loaded) return
-    const timeout = setTimeout(() => { void invoke('preferences', { value: { ...prefs, tabs, module, tabId } }).catch(e => setError(String(e))) }, 200)
+    const timeout = setTimeout(() => { void invoke('preferences', { value: { ...prefs, tabs, module, tabId, lastRunId: id || prefs.lastRunId } }).catch(e => setError(String(e))) }, 200)
     return () => clearTimeout(timeout)
-  }, [loaded, prefs, tabs, module, tabId])
+  }, [loaded, prefs, tabs, module, tabId, id])
   useEffect(() => {
     if (!loaded) return
     let alive = true
@@ -133,7 +138,7 @@ export function App() {
       investigate={value => void submit(value)} openRun={run => void openRun(run)} go={title => go(title, ['Infrastructure', 'JSON'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}
       inspect={(type, value) => {
         const match = evidence.addresses.filter(a => type === 'IP' ? a.ip === value : (a.hosting?.routing?.response?.data?.asns ?? []).some((asn: unknown) => 'AS' + asn === value))
-        if (module === 'Settings') go('Investigation')
+        if (!Details) go('Investigation')
         change({ inspector: true })
         update({ result: { title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } } })
       }}/>

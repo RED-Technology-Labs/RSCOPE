@@ -1,13 +1,14 @@
 import { Canvas, useFrame } from '@react-three/fiber'
-import { Html, Line, OrbitControls } from '@react-three/drei'
-import { useMemo, useRef } from 'react'
-import { Vector3 } from 'three'
+import { Line, OrbitControls } from '@react-three/drei'
+import { useMemo, useRef, type RefObject } from 'react'
+import { OrthographicCamera, Vector3 } from 'three'
 import { SceneBoundary } from './Globe'
 import { globeColor } from './geography'
 import type { InfrastructureEdge, InfrastructureNode } from '../features/infrastructure/graph'
 
 type Props = { nodes: InfrastructureNode[]; edges: InfrastructureEdge[]; selected: string; select: (node: InfrastructureNode) => void; focus: number; reset: number }
 const initial = new Vector3(11, 11, 13)
+const initialZoom = 52
 
 function Device({ node, selected, select }: { node: InfrastructureNode; selected: boolean; select: () => void }) {
   const light = globeColor(selected ? 'highlight' : 'land')
@@ -24,23 +25,23 @@ function Device({ node, selected, select }: { node: InfrastructureNode; selected
       {cylinder ? <cylinderGeometry args={[.46,.46,.22,24]}/> : <boxGeometry args={[1.12,.2,.92]}/>}
       <meshStandardMaterial color={light} roughness={.62} metalness={.42}/>
     </mesh>)}
-    <Html position={[0,1.2,0]} center distanceFactor={12} zIndexRange={[3, 1]} style={{ pointerEvents: 'none' }}>
-      <span className={'device-label' + (selected ? ' selected' : '')}>{node.title}</span>
-    </Html>
   </group>
 }
 
-function Topology({ nodes, edges, selected, select, focus, reset }: Props) {
+function Topology({ nodes, edges, selected, select, focus, reset, labels }: Props & { labels: RefObject<HTMLDivElement | null> }) {
   const controls = useRef<import('three-stdlib').OrbitControls>(null)
   const last = useRef({ focus: 0, reset: 0 })
   const target = useRef<Vector3 | null>(null)
   const position = useRef<Vector3 | null>(null)
   const byId = useMemo(() => new Map(nodes.map(node => [node.id, node])), [nodes])
-  useFrame(({ camera }, delta) => {
+  const projected = useMemo(() => new Vector3(), [])
+  useFrame(({ camera, size }, delta) => {
     if (!controls.current) return
     if (reset !== last.current.reset) {
       target.current = new Vector3()
       position.current = initial.clone()
+      camera.zoom = initialZoom
+      camera.updateProjectionMatrix()
     } else if (focus !== last.current.focus) {
       const node = byId.get(selected)
       if (node) {
@@ -58,12 +59,21 @@ function Topology({ nodes, edges, selected, select, focus, reset }: Props) {
         target.current = null
       }
     }
+    controls.current.update()
+    camera.updateMatrixWorld()
+    for (const [index, node] of nodes.entries()) {
+      const element = labels.current?.children[index] as HTMLElement | undefined
+      if (!element) continue
+      projected.set(node.position[0], node.position[1] + 1.04, node.position[2]).project(camera)
+      element.hidden = Math.abs(projected.x) > .99 || Math.abs(projected.y) > .94 || Math.abs(projected.z) > 1
+      element.style.transform = 'translate(' + (projected.x + 1) * size.width / 2 + 'px,' + (1 - projected.y) * size.height / 2 + 'px) translate(-50%,-50%)'
+    }
   })
   return <>
-    <hemisphereLight intensity={2} groundColor={globeColor('ocean')}/>
-    <directionalLight castShadow position={[-6,9,5]} intensity={2.5} shadow-mapSize={[1024,1024]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12}/>
-    <mesh receiveShadow rotation={[-Math.PI / 2,0,0]} position={[0,-.025,0]}><planeGeometry args={[90,90]}/><meshStandardMaterial color={globeColor('ocean')} roughness={.95}/></mesh>
-    <gridHelper args={[42,42,globeColor('land'),globeColor('ocean')]} />
+    <hemisphereLight intensity={.75} groundColor={globeColor('ocean')}/>
+    <directionalLight castShadow position={[-6,9,5]} intensity={1.35} shadow-mapSize={[1024,1024]} shadow-camera-left={-12} shadow-camera-right={12} shadow-camera-top={12} shadow-camera-bottom={-12}/>
+    <mesh receiveShadow rotation={[-Math.PI / 2,0,0]} position={[0,-.025,0]}><planeGeometry args={[90,90]}/><meshStandardMaterial color={globeColor('ocean')} roughness={1}/></mesh>
+    <gridHelper args={[42,42,globeColor('land'),globeColor('land')]} material-transparent material-opacity={.13}/>
     {edges.map(edge => {
       const a = byId.get(edge.from)?.position
       const b = byId.get(edge.to)?.position
@@ -77,7 +87,17 @@ function Topology({ nodes, edges, selected, select, focus, reset }: Props) {
 }
 
 export function IsometricScene(props: Props) {
-  return <SceneBoundary><Canvas orthographic shadows dpr={[1, 1.5]} camera={{ position: initial.toArray(), zoom: 52, near: .1, far: 100 }} fallback={<div className="scene-error">WebGL is unavailable.</div>}>
-    <Topology {...props}/>
-  </Canvas></SceneBoundary>
+  const labels = useRef<HTMLDivElement>(null)
+  const camera = useMemo(() => {
+    const ortho = new OrthographicCamera(-1, 1, 1, -1, .1, 120)
+    ortho.position.copy(initial)
+    ortho.zoom = initialZoom
+    ortho.lookAt(0, 0, 0)
+    return ortho
+  }, [])
+  return <SceneBoundary><Canvas shadows dpr={[1, 1.5]} camera={camera} fallback={<div className="scene-error">WebGL is unavailable.</div>}>
+    <Topology {...props} labels={labels}/>
+  </Canvas><div className="device-labels" ref={labels} aria-hidden="true">
+    {props.nodes.map(node => <span key={node.id} className={'device-label' + (node.id === props.selected ? ' selected' : '')} hidden>{node.title}</span>)}
+  </div></SceneBoundary>
 }

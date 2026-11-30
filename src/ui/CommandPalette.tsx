@@ -32,7 +32,7 @@ export function CommandPalette(p: Props) {
     if (asn) results.push({ title: value.toUpperCase(), kind: 'ASN', detail: p.asns.includes(value.toUpperCase()) ? 'Current evidence' : 'No current evidence', action: () => p.inspect('ASN', value.toUpperCase()) })
     if (!value) for (const domain of p.recent) results.push({ title: domain, kind: 'Recent', disabled: !p.ready, action: () => p.investigate(domain) })
     for (const run of p.runs.filter(run => match(run.domain)).slice(0, 6)) results.push({ title: run.domain, detail: new Date(run.started).toLocaleString(), kind: 'Saved run', disabled: !p.ready, action: () => p.openRun(run) })
-    for (const title of p.workspaces.filter(title => match(title, 'Open workspace'))) results.push({ title: 'Open ' + title, kind: 'Workspace', action: () => p.go(title) })
+    for (const title of p.workspaces.filter(title => match(title, 'Open ' + title))) results.push({ title: 'Open ' + title, kind: 'Workspace', action: () => p.go(title) })
     if (match('Settings', 'Preferences', 'Command')) results.push({ title: 'Open settings', kind: 'Command', action: () => p.go('Settings') })
     return results.slice(0, 14)
   }, [query, p])

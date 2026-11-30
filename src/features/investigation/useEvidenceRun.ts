@@ -17,7 +17,7 @@ export function useEvidenceRun() {
     })
     return () => { alive = false }
   }, [resource, id])
-  if (resource === id) return { events, loading: false }
-  if (saved?.id === resource) return { events: saved.events, loading: false, error: saved.error }
-  return { events: [], loading: !!resource }
+  if (resource === id) return { events, loading: false, isCurrent: true }
+  if (saved?.id === resource) return { events: saved.events, loading: false, error: saved.error, isCurrent: false }
+  return { events: [], loading: !!resource, isCurrent: false }
 }

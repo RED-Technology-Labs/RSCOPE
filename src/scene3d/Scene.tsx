@@ -2,7 +2,8 @@ import { Globe2, Pause, Play, Crosshair, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Globe } from './Globe'
 import { locationPoint } from './location'
-import type { Payload, Point } from '../model'
+import { investigationEvidence } from '../features/investigation/evidence'
+import type { Point } from '../model'
 import { update, useWorkspace } from '../workspace'
 export function Scene() {
   const { local, events, replay } = useWorkspace()
@@ -11,10 +12,10 @@ export function Scene() {
   const [focus, setFocus] = useState(0)
   const [selectedId, setSelectedId] = useState('')
   const points = useMemo(() => {
-    const hosts = (replay === null ? events : events.slice(0, replay)).find(e => e.stage === 'Hosting' && e.status === 'completed')?.data?.records ?? []
-    return [...(local ? [local] : []), ...hosts.flatMap((h: Payload) => {
-      const p = locationPoint(h.ip, h.geo)
-      return p ? [{ ...p, data: h }] : []
+    const { addresses } = investigationEvidence(replay === null ? events : events.slice(0, replay))
+    return [...(local ? [local] : []), ...addresses.flatMap(address => {
+      const point = locationPoint(address.ip, address.hosting?.geo)
+      return point ? [{ ...point, data: address }] : []
     })] as Point[]
   }, [local, events, replay])
   const selected = points.find(p => p.id === selectedId)

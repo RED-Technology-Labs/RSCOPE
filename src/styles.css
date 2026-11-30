@@ -156,3 +156,9 @@ kbd { color: var(--text-secondary); font-size: 10px; border: 1px solid var(--bor
 .json-value code[data-type=string] { color:var(--accent); }
 .json-value code[data-type=number],.json-value code[data-type=boolean] { color:var(--globe-highlight); font-weight:700; }
 .json-more,.json-tree>p { margin:8px; }
+
+* { scrollbar-color: var(--border-highlight) var(--surface-1); }
+
+.device-labels { position:absolute; inset:0; z-index:1; pointer-events:none; overflow:hidden; }
+.device-labels span { position:absolute; top:0; left:0; font-size:11px; }
+.infrastructure .scene-title,.infrastructure .view-tools,.infrastructure .scene-foot { z-index:3; }
