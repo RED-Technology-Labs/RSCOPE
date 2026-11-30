@@ -17,3 +17,5 @@ Independent IP and ASN collection, server and database inspection, regional boun
 The named reference PNGs are absent from the repository. The four images attached in chat were reviewed. Certificate Transparency evidence depends on crt.sh availability.
 
 The next architecture milestone is a typed and versioned evidence contract, bounded scheduler and storage retention. Local or remote server agents require separate authorization and transport design.
+
+The [product sidebar](NAVIGATION_ARCHITECTURE.md) lists future standalone modules with COMING SOON previews. Investigation topology and Globe are contextual evidence views. Independent Infrastructure, Internet Intelligence and Topology remain planned.

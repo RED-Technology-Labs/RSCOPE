@@ -18,6 +18,7 @@ let child
 let socket
 let serial = 0
 const pending = new Map()
+const rendererErrors = []
 
 async function waitFor(probe, message, timeout = 45_000) {
   const until = Date.now() + timeout
@@ -56,12 +57,20 @@ async function start() {
   await once(socket, 'open')
   socket.addEventListener('message', event => {
     const message = JSON.parse(event.data)
+    if (message.method === 'Runtime.exceptionThrown') {
+      const error = message.params.exceptionDetails
+      rendererErrors.push(error.exception?.description ?? error.text)
+    }
+    if (message.method === 'Runtime.consoleAPICalled' && message.params.type === 'error') {
+      rendererErrors.push(message.params.args.map(arg => arg.description ?? arg.value).join(' '))
+    }
     const waiter = pending.get(message.id)
     if (!waiter) return
     pending.delete(message.id)
     if (message.error) waiter.reject(new Error(message.error.message))
     else waiter.resolve(message.result)
   })
+  await send('Runtime.enable')
   await waitFor(() => js('!!document.querySelector(".toolbar form .icon-button:not(:disabled)")'), 'Toolbar did not initialize.')
 }
 async function stop() {
@@ -184,18 +193,39 @@ try {
   await click('Toggle navigation')
   await waitFor(() => js('document.querySelector(".rail").offsetWidth === ' + sidebarWidth), 'Sidebar did not restore its width.')
   assert(await js('parseFloat(getComputedStyle(document.querySelector(".shell")).transitionDuration) > 0'))
-  await js(`document.querySelector('.rail nav button[aria-label="Investigation"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`)
-  await waitFor(() => js('document.querySelector(".toolbar-hint").textContent === "Investigation"'), 'Toolbar did not display the hovered action.')
-  assert(await js(`document.querySelector('.expanded .rail nav button[aria-label="Investigation"] .rail-label')?.textContent === 'Investigation'`))
+  await js(`document.querySelector('.rail nav button[aria-label="Investigations"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`)
+  await waitFor(() => js('document.querySelector(".toolbar-hint").textContent === "Investigations"'), 'Toolbar did not display the hovered action.')
+  assert(await js(`document.querySelector('.expanded .rail nav button[aria-label="Investigations"] .rail-label')?.textContent === 'Investigations'`))
   await click('Toggle inspector')
   assert(await js('!document.querySelector(".inspector")'))
   await click('Toggle inspector')
   await click('Toggle activity panel')
   assert(await js('!document.querySelector(".bottom")'))
   await click('Toggle activity panel')
-  const destinations = await js(`[...document.querySelectorAll('.rail nav button')].map(b => [b.getAttribute('aria-label'), b.querySelector('svg').innerHTML])`)
-  assert.deepEqual(destinations.map(([name]) => name), ['Investigation','Globe','Infrastructure','3D Timeline','History','Settings'])
-  assert.equal(new Set(destinations.map(([, icon]) => icon)).size, destinations.length)
+  const destinations = await js(`[...document.querySelectorAll('.rail nav button')].map(b => ({
+    label: b.getAttribute('aria-label'), id: b.dataset.navigationId, route: b.dataset.destination,
+    icon: b.querySelector('svg').innerHTML, badge: b.querySelector('.coming-soon-badge')?.textContent
+  }))`)
+  assert.equal(destinations.length, 15)
+  for (const key of ['id', 'route', 'icon']) assert.equal(new Set(destinations.map(item => item[key])).size, 15)
+  assert.deepEqual(destinations.filter(item => !item.badge).map(item => item.label), ['Investigations', 'History', 'Settings'])
+  const planned = destinations.filter(item => item.badge === 'COMING SOON')
+  assert.equal(planned.length, 12)
+  const tabsBeforePreviews = await js('document.querySelectorAll(".tabs [role=tab]").length')
+  for (const entry of planned) {
+    await click(entry.label)
+    await waitFor(() => js('document.querySelector(".coming-soon-dialog[open] h1")?.textContent === ' + JSON.stringify(entry.label.replace(' (COMING SOON)', ''))), 'Planned destination did not open its information dialog: ' + entry.label, 8_000)
+    assert(await js('document.querySelector(".coming-soon-dialog").textContent.includes("not available yet")'))
+    assert.equal(await js('document.querySelectorAll(".tabs [role=tab]").length'), tabsBeforePreviews)
+    await click('Close module preview')
+    await waitFor(() => js('!document.querySelector(".coming-soon-dialog[open]") && !document.querySelector(".coming-soon-dialog h1")'), 'Module preview did not close.')
+  }
+  await click('Toggle navigation')
+  await waitFor(() => js('!document.querySelector(".shell").classList.contains("expanded")'), 'Sidebar did not collapse.')
+  assert.equal(await js(`document.querySelector('[data-navigation-id="network"]').title`), 'Network (COMING SOON)')
+  await click('Toggle navigation')
+  await click('New investigation')
+  assert(await js('document.activeElement?.id === "domain-search-input"'))
   await click('History')
   await click('Investigation')
   await js(`document.querySelector('.tabs [aria-selected=true]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 160, clientY: 60 }))`)
@@ -243,7 +273,19 @@ try {
   assert(find('DNS').data.observations.some(row => row.type === 'NS' && row.answers?.length), 'Expected an observed NS record.')
   assert(find('Web').data.https.chain.some(row => row.certificate?.validity === 'valid'), 'Expected valid TLS leaf evidence.')
   for (const ip of distinctAddresses) assert(await js(`document.querySelector(".domain-meta").textContent.includes(${JSON.stringify(ip)})`), 'Address absent from investigation header: ' + ip)
-  await click('Infrastructure')
+  for (const view of ['DNS Records','IP & ASN','HTTP / HTTPS','TLS Certificates','Technology','Subdomains','Mail','Evidence']) {
+    await click(view)
+    await waitFor(() => js('document.querySelector(".domain-evidence h2")?.textContent === ' + JSON.stringify(view)), 'Contextual view did not open: ' + view)
+    if (['DNS Records','IP & ASN','HTTP / HTTPS','TLS Certificates','Mail','Evidence'].includes(view)) {
+      await waitFor(() => js('!!document.querySelector(".domain-evidence button")'), 'Recorded evidence was not displayed: ' + view)
+    }
+  }
+  await click('DNS Records')
+  await js('document.querySelector(".domain-evidence button").click()')
+  await waitFor(() => js('!!document.querySelector(".dns-answer")'), 'Contextual DNS evidence was not inspectable.')
+  await click('Overview')
+  await click('Investigation topology')
+  assert.equal(await js('document.querySelector(".rail nav [aria-current=page]")?.dataset.navigationId'), 'investigations')
   await waitFor(() => js('document.querySelectorAll(".device-labels span:not([hidden])").length > 3'), 'Isometric nodes were outside the rendered viewport.')
   await delay(550)
   const meshPoint = await js('(() => { const r = document.querySelector(".device-labels span").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.top + r.height / 2 + 15 } })()')
@@ -255,7 +297,7 @@ try {
   await delay(900)
   await screenshot('infrastructure')
   await click('Focus infrastructure object')
-  await click('Close Infrastructure')
+  await click('Close Investigation topology')
   await waitFor(() => js('!document.querySelector(".infrastructure canvas")'), 'Closed topology retained a canvas.')
   await click('Investigation')
   await click('View JSON')
@@ -359,6 +401,7 @@ try {
   await click('Close all tabs')
   assert.equal(await js('document.querySelectorAll(".tabs [role=tab]").length'), 1)
   assert.equal(await js('document.querySelector(".tabs [aria-selected=true]").textContent'), 'Investigation')
+  assert.deepEqual(rendererErrors, [], 'Unexpected renderer errors.')
   console.log('RSCOPE Windows desktop smoke test passed.')
 } finally {
   await stop()

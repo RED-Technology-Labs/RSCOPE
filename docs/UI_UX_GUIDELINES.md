@@ -12,4 +12,4 @@ Selecting an evidence row, stage, event, marker or timeline lane opens the Inspe
 
 The activity pane uses a 4:2 split. The wider terminal shows Events. The narrower dock contains the view menu and the selected Logs, Metrics or Timeline output. Replay advances the side timeline while the terminal keeps the recorded events.
 
-Primary navigation is Investigation, Globe, Infrastructure, 3D Timeline, History and Settings. JSON opens from the investigation header or command palette. Saved Overview tabs resolve to Globe.
+The [product sidebar](NAVIGATION_ARCHITECTURE.md) has four groups. Investigations, History and Settings open working primary views. COMING SOON entries open information dialogs. Domain results and visualization tools live inside Investigations. Saved Overview tabs still resolve to Globe.

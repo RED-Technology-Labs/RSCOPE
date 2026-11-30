@@ -2,7 +2,7 @@
 
 ```text
 ui/                           Vite root and React entry point
-  app/                       Tab types and identity
+  app/                       Product navigation catalog and stable tab identity
   components/                Reusable interface controls
   features/                  Investigation, infrastructure, history and JSON views
   hooks/                     Toolbar and scroll feedback
