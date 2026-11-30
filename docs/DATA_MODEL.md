@@ -12,3 +12,5 @@ Older events omit the version field and remain readable.
 
 
 Timeline rows pair recorded start and terminal events. A duration is reported only when the stage has both boundaries. Run-to-collector links indicate membership. A cancellation updates unfinished lanes without a synthetic completion event.
+
+DNS observations can include outcome, response code, truncation, resolver provenance, request timing and queue timing. Cancellation records explicit stage events. The storage transaction admits events only for existing running runs.

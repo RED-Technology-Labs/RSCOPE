@@ -11,3 +11,5 @@ Each scroll container reveals its graphite scrollbar independently while scrolli
 Selecting an evidence row, stage, event, marker or timeline lane opens the Inspector. DNS answers show their resolver and available TTL. Logs show collector lifecycle events, while Metrics selects DNS and HTTP evidence. The timeline opens in 2D and offers a 3D toggle. Starting a new accepted investigation returns the globe to its initial view.
 
 The activity pane uses a 4:2 split. The wider terminal shows Events. The narrower dock contains the view menu and the selected Logs, Metrics or Timeline output. Replay advances the side timeline while the terminal keeps the recorded events.
+
+Primary navigation is Investigation, Globe, Infrastructure, 3D Timeline, History and Settings. JSON opens from the investigation header or command palette. Saved Overview tabs resolve to Globe.

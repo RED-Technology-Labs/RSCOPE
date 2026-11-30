@@ -15,3 +15,5 @@ Independent IP and ASN collection, server and database inspection, regional boun
 ## Blocked
 
 The named reference PNGs are absent from the repository. The four images attached in chat were reviewed. Certificate Transparency evidence depends on crt.sh availability.
+
+The next architecture milestone is a typed and versioned evidence contract, bounded scheduler and storage retention. Local or remote server agents require separate authorization and transport design.

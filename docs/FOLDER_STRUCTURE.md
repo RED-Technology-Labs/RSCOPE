@@ -27,3 +27,5 @@ docs/                        Engineering guides, decisions and design screenshot
 ```
 
 The root Cargo workspace shares one lockfile. Vite serves ui/ and writes dist/ at the repository root. The npm wrapper runs the Tauri CLI in platform/. Add directories when they have a working responsibility.
+
+Audit evidence, coverage and next-phase requirements are recorded under docs/audits/. Local HTTP fixtures and SQLite regression tests are owned by their Rust engine modules.

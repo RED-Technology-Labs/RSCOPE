@@ -8,3 +8,5 @@ The UI projects evidence into headers, activity, inspector and graph nodes. Scen
 
 
 The dedicated Timeline workspace projects the same versioned event stream into chronological 3D lanes. This projection is independent of React and works on isolated fixtures. Platform startup applies versioned migrations from storage/migrations/ using the existing app-local database path.
+
+The audit identified reusable storage and renderers and domain-bound scheduling and projections. Monitoring requires a typed event and entity contract, bounded ingestion and an independent scheduler. See the [Domain Investigation audit](audits/DOMAIN_INVESTIGATION_AUDIT.md).
