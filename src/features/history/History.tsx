@@ -1,0 +1,45 @@
+import { useState } from 'react'
+import { go, stored } from '../../app/workspace.service'
+import type { Event, Payload, Run } from '../../model'
+import { update, useWorkspace } from '../../workspace'
+export function History() {
+  const { runs, active } = useWorkspace()
+  const [baseline, setBaseline] = useState('')
+  const [error, setError] = useState('')
+  async function open(run: Run) {
+    try {
+      const events = await stored(run.id)
+      update({ id: run.id, events, replay: null, result: null })
+      go('Investigation')
+    } catch (error) { setError(String(error)) }
+  }
+  async function compare(run: Run) {
+    try {
+      const signature = (events: Event[]) => Object.fromEntries(events.filter(e => e.status === 'completed' && e.data && e.stage !== 'Investigation').map(e => {
+        const d = e.data!
+        const answers = (d.observations ?? []).flatMap((row: Payload) => (row.answers ?? []).map((a: Payload) => [row.source, row.name, a.type, a.data].join(' | ')))
+        const values = e.stage === 'Web' ? (d.https?.chain ?? []).flatMap((row: Payload) => [...(row.technology_indicators ?? []).map((item: unknown) => JSON.stringify(item)), ...(row.certificate ? [JSON.stringify(row.certificate)] : [])])
+          : e.stage === 'Hosting' ? d.records.map((r: Payload) => r.ip)
+          : e.stage === 'Certificates' ? Object.keys(d.names) : answers
+        return [e.stage, new Set<string>(values)]
+      }))
+      const previous = signature(await stored(baseline))
+      const current = signature(await stored(run.id))
+      const comparison = Object.fromEntries([...new Set([...Object.keys(previous), ...Object.keys(current)])].map(stage => {
+        const before = previous[stage]
+        const after = current[stage]
+        return [stage, before && after ? { added: [...after].filter(x => !before.has(x)), removed: [...before].filter(x => !after.has(x)) } : { status: 'Snapshot evidence unavailable' }]
+      }))
+      update({ result: { title: 'Snapshot comparison', data: comparison } })
+    } catch (error) { setError(String(error)) }
+  }
+  return <section className="page"><h1>Investigation history</h1><p>Open stored observations or compare snapshots of the same domain.</p>
+    {error && <p role="alert">{error}</p>}
+    {runs.map(run => <div className="history-row" key={run.id}>
+      <button disabled={!!active} onClick={() => void open(run)}>{run.domain}</button><span>{new Date(run.started).toLocaleString()}</span><span>{run.status}</span>
+      <button disabled={run.status !== 'completed'} onClick={() => setBaseline(run.id)}>{baseline === run.id ? 'Baseline selected' : 'Set baseline'}</button>
+      <button disabled={run.status !== 'completed' || baseline === run.id || !runs.some(r => r.id === baseline && r.domain === run.domain)} onClick={() => void compare(run)}>Compare</button>
+    </div>)}
+    {!runs.length && <p>No investigations saved.</p>}
+  </section>
+}

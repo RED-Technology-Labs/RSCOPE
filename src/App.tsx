@@ -1,14 +1,20 @@
-﻿import { invoke } from '@tauri-apps/api/core'
+import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import {
   Activity, Archive, ArrowUpRight, Bell, Box, Cable, ChevronDown, ChevronLeft, ChevronRight,
-  CircleHelp, Crosshair, Database, Globe2, Grid2X2, Layers3, Library, List, Monitor, Network,
-  PanelBottom, PanelRight, Pause, Play, Plus, Radar, RotateCcw, Search, Server, Settings2, Shield, X,
+  CircleHelp, Database, Globe2, Grid2X2, Layers3, Library, List, Monitor, Network,
+  PanelBottom, PanelRight, Plus, Radar, Search, Server, Settings2, Shield, X,
   type LucideIcon,
 } from 'lucide-react'
-import { useEffect, useMemo, useState, type ComponentType } from 'react'
-import { Globe } from './Globe'
-import { stages, time, type Event, type Payload, type Point, type Run } from './model'
+import { useEffect, useState, type ComponentType } from 'react'
+import { Scene } from './scene3d/Scene'
+import { locationPoint } from './scene3d/location'
+import { Investigation } from './features/investigation/Investigation'
+import { ActivityPanel } from './features/investigation/ActivityPanel'
+import { History } from './features/history/History'
+import { Inspector } from './ui/Inspector'
+import { go, loadHistory } from './app/workspace.service'
+import type { Event, Payload } from './model'
 import { update, useWorkspace } from './workspace'
 
 type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: string[]; module: string }
@@ -27,155 +33,6 @@ const moduleRegistry: Module[] = [
   { title: 'History', icon: Archive, workspace: History, inspector: Inspector, activity: ActivityPanel },
   { title: 'Alerts', icon: Bell }, { title: 'Plugins', icon: Box }, { title: 'Settings', icon: Settings2, workspace: Settings },
 ]
-const go = (module: string) => update(s => ({ module, tabs: s.tabs.includes(module) ? s.tabs : [...s.tabs, module] }))
-const loadHistory = () => invoke<Run[]>('history').then(runs => update({ runs }))
-const stored = (id: string) => invoke<Event[]>('events', { id })
-
-function visible(s: ReturnType<typeof useWorkspace.getState>) {
-  return s.replay === null ? s.events : s.events.slice(0, s.replay)
-}
-function locationPoint(id: string, result: Payload, local = false): Point | null {
-  const g = result?.record
-  if (!g || typeof g.latitude !== 'number' || typeof g.longitude !== 'number' || !Number.isFinite(g.latitude) || !Number.isFinite(g.longitude) || Math.abs(g.latitude) > 90 || Math.abs(g.longitude) > 180) return null
-  return { id, title: local ? 'Approximate public location' : id, latitude: g.latitude, longitude: g.longitude, local, data: result }
-}
-function Scene() {
-  const { local, events, replay } = useWorkspace()
-  const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
-  const [reset, setReset] = useState(0)
-  const [focus, setFocus] = useState(0)
-  const [selectedId, setSelectedId] = useState('')
-  const points = useMemo(() => {
-    const hosts = (replay === null ? events : events.slice(0, replay)).find(e => e.stage === 'Hosting' && e.status === 'completed')?.data?.records ?? []
-    return [...(local ? [local] : []), ...hosts.flatMap((h: Payload) => {
-      const p = locationPoint(h.ip, h.geo)
-      return p ? [{ ...p, data: h }] : []
-    })] as Point[]
-  }, [local, events, replay])
-  const selected = points.find(p => p.id === selectedId)
-  return <section className="scene">
-    <div className="scene-title"><Globe2 size={16}/><span>Infrastructure globe</span></div>
-    <div className="view-tools">
-      <button title={paused ? 'Resume rotation' : 'Pause rotation'} aria-label={paused ? 'Resume rotation' : 'Pause rotation'} onClick={() => setPaused(!paused)}>{paused ? <Play/> : <Pause/>}</button>
-      <button title="Focus selected marker" aria-label="Focus selected marker" disabled={!selected} onClick={() => setFocus(focus + 1)}><Crosshair/></button>
-      <button title="Reset camera" aria-label="Reset camera" onClick={() => setReset(reset + 1)}><RotateCcw/></button>
-    </div>
-    <Globe points={points} selected={selected} onSelect={p => { setSelectedId(p.id); update({ result: { title: p.title, data: p.data } }) }} paused={paused} reset={reset} focus={focus}/>
-    <div className="scene-foot"><span><i className={local ? 'ok' : ''}/>{local ? 'Approximate public location' : 'Public location unavailable'}</span><span>{points.some(p => !p.local) ? 'GeoIP relationships · approximate' : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}</span></div>
-  </section>
-}
-
-function Investigation() {
-  const state = useWorkspace()
-  const events = visible(state)
-  const domain = events.find(e => e.stage === 'Investigation')?.data?.domain
-  const latest = events.at(-1)
-  const running = !!state.active && state.active === state.id
-  const [tab, setTab] = useState<'Stages' | 'Relationships'>('Stages')
-  const hosting = events.find(e => e.stage === 'Hosting' && e.status === 'completed')?.data?.records ?? []
-  const dns = events.find(e => e.stage === 'DNS' && e.status === 'completed')?.data?.observations ?? []
-  const certs = events.find(e => e.stage === 'Certificates' && e.status === 'completed')?.data?.names ?? {}
-  return <div className="investigation">
-    <Scene/>
-    <section className="progress">
-      <div className="section-caption"><Activity size={15}/> Investigation</div>
-      <h1>{domain || 'Domain investigation'}</h1>
-      <p>{running ? 'Collecting observations' : latest ? 'Review collected evidence by stage.' : 'Enter a public domain to collect DNS, registration, hosting, web, and certificate evidence.'}</p>
-      <div className="switcher">{(['Stages','Relationships'] as const).map(t => <button key={t} className={tab === t ? 'chosen' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
-      {tab === 'Stages' ? <ol className="stages">{stages.map(stage => {
-        const event = events.findLast(e => e.stage === stage)
-        const status = event?.status === 'started' ? running || state.replay !== null ? 'running' : 'interrupted' : event?.status ?? 'pending'
-        return <li key={stage}><button disabled={!event?.data} onClick={() => event?.data && update({ result: { title: stage, data: event.data } })}>
-          <i className={status}/><span>{stage}<small>{status}</small></span>{event?.data && <ChevronRight size={14}/>}
-        </button></li>
-      })}</ol> : <div className="relationships">
-        {hosting.map((item: Payload) => <button key={item.ip} onClick={() => update({ result: { title: item.ip, data: item } })}>{domain} <ArrowUpRight size={13}/> {item.ip}<small>Observed DNS address</small></button>)}
-        {dns.flatMap((row: Payload) => (row.answers ?? []).map((item: Payload, index: number) => <button key={row.source + row.type + index} onClick={() => update({ result: { title: row.type, data: { ...item, source: row.source, name: row.name } } })}>{row.type} <ArrowUpRight size={13}/> {item.data}<small>{row.source}</small></button>))}
-        {Object.entries(certs).map(([name, data]) => <button key={name} onClick={() => update({ result: { title: name, data: { source: 'crt.sh', ...(data as Payload) } } })}>{name}<small>Certificate Transparency observation</small></button>)}
-        {!hosting.length && !dns.length && !Object.keys(certs).length && <p>Relationships appear as evidence arrives.</p>}
-      </div>}
-    </section>
-  </div>
-}
-
-function Evidence({ value }: { value: unknown }) {
-  if (value === null || value === undefined) return <span className="dim">Unavailable</span>
-  if (typeof value !== 'object') return <span>{String(value)}</span>
-  const entries = Object.entries(value)
-  if (!entries.length) return <span className="dim">Empty</span>
-  return <div className="evidence">{entries.map(([key, data]) => typeof data === 'object' && data !== null
-    ? <details key={key}><summary>{Array.isArray(value) ? Number(key) + 1 : key.replaceAll('_', ' ')} <span>{Object.keys(data).length}</span></summary><Evidence value={data}/></details>
-    : <div className="field" key={key}><span>{key.replaceAll('_', ' ')}</span><Evidence value={data}/></div>)}</div>
-}
-
-function Inspector() {
-  const result = useWorkspace(s => s.result)
-  return result ? <div className="inspection"><h2>{result.title}</h2><Evidence value={result.data}/></div> : <div className="empty"><Crosshair size={22}/><strong>No selection</strong><p>Select a stage, event, or globe marker to inspect its evidence.</p></div>
-}
-
-function ActivityPanel() {
-  const state = useWorkspace()
-  const events = visible(state)
-  const [mode, setMode] = useState('Events')
-  const [playing, setPlaying] = useState(false)
-  useEffect(() => {
-    if (!playing || state.replay === null || state.replay >= state.events.length) return
-    const timeout = setTimeout(() => update({ replay: (state.replay ?? 0) + 1 }), 330)
-    return () => clearTimeout(timeout)
-  }, [playing, state.replay, state.events.length])
-  return <><div className="activity-nav">
-    {['Events','Logs','Metrics','Timeline'].map(t => <button key={t} onClick={() => setMode(t)} className={t === mode ? 'chosen' : ''}>{t}</button>)}
-    {mode === 'Timeline' && <>
-      <button disabled={!!state.active || !state.events.length} onClick={() => { update({ replay: 0, result: null }); setPlaying(true) }}>Replay</button>
-      {state.replay !== null && <><button onClick={() => setPlaying(!playing)}>{playing ? 'Pause' : 'Resume'}</button><button onClick={() => { update({ replay: null }); setPlaying(false) }}>Exit replay</button></>}
-    </>}
-  </div>
-  <div className="event-list">{(mode === 'Logs' ? events.filter(e => e.status === 'unavailable') : mode === 'Metrics' ? events.filter(e => e.stage === 'DNS' || e.stage === 'Web').filter(e => e.status === 'completed') : events.slice().reverse()).map(e => <button key={e.sequence} onClick={() => update({ result: { title: e.stage, data: { status: e.status, at: e.at, ...e.data } } })}>
-    <time>{time(e.at)}</time><i className={e.status}/><strong>{e.stage}</strong><span>{e.status}</span><span>{e.data?.message ?? ''}</span>
-  </button>)}{!events.length && <p>Investigation activity will appear here.</p>}</div></>
-}
-
-function History() {
-  const { runs, active } = useWorkspace()
-  const [baseline, setBaseline] = useState('')
-  const [error, setError] = useState('')
-  async function open(run: Run) {
-    try {
-      const events = await stored(run.id)
-      update({ id: run.id, events, replay: null, result: null })
-      go('Investigation')
-    } catch (error) { setError(String(error)) }
-  }
-  async function compare(run: Run) {
-    try {
-      const signature = (events: Event[]) => Object.fromEntries(events.filter(e => e.status === 'completed' && e.data && e.stage !== 'Investigation').map(e => {
-        const d = e.data!
-        const answers = (d.observations ?? []).flatMap((row: Payload) => (row.answers ?? []).map((a: Payload) => [row.source, row.name, a.type, a.data].join(' | ')))
-        const values = e.stage === 'Web' ? (d.https?.chain ?? []).flatMap((row: Payload) => [...(row.technology_indicators ?? []).map((item: unknown) => JSON.stringify(item)), ...(row.certificate ? [JSON.stringify(row.certificate)] : [])])
-          : e.stage === 'Hosting' ? d.records.map((r: Payload) => r.ip)
-          : e.stage === 'Certificates' ? Object.keys(d.names) : answers
-        return [e.stage, new Set<string>(values)]
-      }))
-      const previous = signature(await stored(baseline))
-      const current = signature(await stored(run.id))
-      const comparison = Object.fromEntries([...new Set([...Object.keys(previous), ...Object.keys(current)])].map(stage => {
-        const before = previous[stage]
-        const after = current[stage]
-        return [stage, before && after ? { added: [...after].filter(x => !before.has(x)), removed: [...before].filter(x => !after.has(x)) } : { status: 'Snapshot evidence unavailable' }]
-      }))
-      update({ result: { title: 'Snapshot comparison', data: comparison } })
-    } catch (error) { setError(String(error)) }
-  }
-  return <section className="page"><h1>Investigation history</h1><p>Open stored observations or compare snapshots of the same domain.</p>
-    {error && <p role="alert">{error}</p>}
-    {runs.map(run => <div className="history-row" key={run.id}>
-      <button disabled={!!active} onClick={() => void open(run)}>{run.domain}</button><span>{new Date(run.started).toLocaleString()}</span><span>{run.status}</span>
-      <button disabled={run.status !== 'completed'} onClick={() => setBaseline(run.id)}>{baseline === run.id ? 'Baseline selected' : 'Set baseline'}</button>
-      <button disabled={run.status !== 'completed' || baseline === run.id || !runs.some(r => r.id === baseline && r.domain === run.domain)} onClick={() => void compare(run)}>Compare</button>
-    </div>)}
-    {!runs.length && <p>No investigations saved.</p>}
-  </section>
-}
 function Settings({ prefs, change }: ContentProps) {
   return <section className="page"><h1>Settings</h1><label className="setting"><input type="checkbox" checked={prefs.geo} onChange={e => change({ geo: e.target.checked })}/> Look up approximate public-IP location at startup</label><p>Uses ipwho.is. The lookup does not ask for device location.</p></section>
 }

@@ -5,7 +5,7 @@ import * as THREE from 'three'
 import { feature } from 'topojson-client'
 import type { GeometryCollection, Topology } from 'topojson-specification'
 import atlas from 'world-atlas/land-110m.json'
-import type { Point } from './model'
+import type { Point } from '../model'
 
 function cartesian(lat: number, lon: number, radius = 2.1) {
   const phi = THREE.MathUtils.degToRad(lat)
