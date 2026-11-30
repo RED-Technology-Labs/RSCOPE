@@ -21,6 +21,8 @@ On Windows, build the application and run `node scripts/desktop-smoke.mjs target
 
 Set `RSCOPE_EXPECT_VERSION` to verify the application version and `RSCOPE_SCREENSHOT_DIR` to an existing folder to capture the verified workspaces. The smoke test uses an absolute `RSCOPE_DATA_DIR` override to keep its SQLite database separate from the standard app profile.
 
+For changes to intelligence rules, use deterministic fixtures and test negative matches. Keep historical evidence, direct measurements and inferred relationships distinguishable in the snapshot.
+
 ## Pull requests
 
 Describe the behavior changed, relevant data and compatibility implications, and checks you ran. Include screenshots for visible changes. Keep secrets, private profiles, database dumps and generated binaries outside the pull request.

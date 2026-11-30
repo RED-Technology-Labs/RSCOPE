@@ -1,3 +1,5 @@
+mod fingerprints;
+mod intelligence;
 mod sources;
 pub mod unified;
 pub use sources::{geo, RunSources, STAGES};

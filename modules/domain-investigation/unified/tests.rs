@@ -1,5 +1,33 @@
 use super::*;
 
+#[test]
+fn internet_snapshot_keeps_public_sources_and_distinguishes_history() {
+    let data = [
+        (
+            "Certificates",
+            "completed",
+            json!({"names":{"www.example.com":{"certificate_id":42},"outside.com":{"certificate_id":7}}}),
+        ),
+        (
+            "Registration",
+            "completed",
+            json!({"source":"https://registry.example.com","queried_domain":"example.com","record":{"status":["active"]}}),
+        ),
+        (
+            "Hosting",
+            "completed",
+            json!({"records":[{"ip":"2001:db8::1","routing":{"response":{"data":{"asns":[64496]}}},"geo":{"record":{"latitude":1}}}]}),
+        ),
+    ];
+    let snapshot = build("completed", &data, true);
+    assert_eq!(snapshot, build("completed", &data, false));
+    assert!(array(&snapshot["entities"]).any(|entity| entity["id"] == "asn:AS64496"));
+    assert!(!array(&snapshot["entities"]).any(|entity| entity["key"] == "outside.com"));
+    assert!(array(&snapshot["observations"])
+        .any(|obs| obs["kind"] == "ct.name" && obs["provenance"] == "historical"));
+    assert!(array(&snapshot["observations"]).any(|obs| obs["classification"] == "estimated"));
+}
+
 const AT: &str = "2026-11-30T12:00:00Z";
 
 fn dns_fixture() -> Value {

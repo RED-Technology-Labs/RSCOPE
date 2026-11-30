@@ -3,6 +3,8 @@ import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useEvidenceRun } from '../investigation/useEvidenceRun'
 import { investigationEvidence } from '../../../modules/domain-investigation/evidence'
 import { useWorkspace } from '../../stores/workspace'
+import { storedSnapshot } from '../../services/workspace.service'
+import type { InvestigationSnapshot } from '../../../modules/core-types/investigation'
 
 type Row = { path: string; key: string; depth: number; value: unknown; group: boolean; preview: string }
 const pageSize = 150
@@ -20,14 +22,15 @@ function rowsOf(value: unknown, open: ReadonlySet<string>, closed: ReadonlySet<s
       }
     }
   }
-  visit(value, 'events', '', 0)
+  visit(value, 'document', '', 0)
   return rows
 }
 
 export function JsonExplorer() {
-  const { events, loading, error } = useEvidenceRun()
+  const { resource, events, loading, error } = useEvidenceRun()
   const selection = useWorkspace(s => s.result)
-  const [source, setSource] = useState<'events' | 'selection'>('events')
+  const [source, setSource] = useState<'events' | 'selection' | 'snapshot'>('events')
+  const [snapshot, setSnapshot] = useState<{ id: string; revision: number; value?: InvestigationSnapshot | null; error?: string }>()
   const [mode, setMode] = useState<'tree' | 'formatted' | 'raw'>('tree')
   const [query, setQuery] = useState('')
   const [open, setOpen] = useState(new Set(['']))
@@ -38,7 +41,19 @@ export function JsonExplorer() {
   const [serialized, setSerialized] = useState('')
   const [notice, setNotice] = useState('')
   const filtered = useDeferredValue(query.trim().toLowerCase())
-  const value = source === 'selection' ? selection?.data ?? null : events
+  const revision = events.at(-1)?.sequence ?? 0
+  useEffect(() => {
+    if (source !== 'snapshot' || !resource) return
+    let active = true
+    void storedSnapshot(resource).then(value => {
+      if (active) setSnapshot({ id: resource, revision, value })
+    }).catch(error => {
+      if (active) setSnapshot({ id: resource, revision, error: String(error) })
+    })
+    return () => { active = false }
+  }, [source, resource, revision])
+  const observed = snapshot?.id === resource && snapshot?.revision === revision ? snapshot : undefined
+  const value = source === 'snapshot' ? observed?.value ?? null : source === 'selection' ? selection?.data ?? null : events
   const selected = useMemo(() => {
     if (selectedPath === undefined) return undefined
     return selectedPath === '' ? value : selectedPath.slice(1).split('/').reduce<unknown>((object, key) =>
@@ -79,20 +94,20 @@ export function JsonExplorer() {
     <header><h1>JSON data explorer</h1><span>{events.length} investigation events</span></header>
     {(loading || error || (!events.length && source === 'events')) && <p>{error ?? (loading ? 'Loading investigation' : 'Open an investigation to inspect its JSON.')}</p>}
     <div className="json-tools">
-      <label>Evidence <select value={source} onChange={e => { setSource(e.target.value === 'selection' ? 'selection' : 'events'); setSelectedPath(undefined) }}>
-        <option value="events">Investigation events</option><option value="selection" disabled={!selection}>Inspector selection</option>
+      <label>Evidence <select value={source} onChange={e => { setSource(e.target.value as typeof source); setSelectedPath(undefined); setSerialized('') }}>
+        <option value="events">Investigation events</option><option value="snapshot" disabled={!resource}>Unified snapshot (references)</option><option value="selection" disabled={!selection}>Inspector selection</option>
       </select></label>
       <div className="json-modes">{([{ id:'tree', label:'Tree', icon:ListTree }, { id:'formatted', label:'Formatted', icon:Code }, { id:'raw', label:'Raw', icon:Braces }] as const).map(({ id, label, icon: Icon }) =>
         <button key={id} className="icon-button" aria-label={label} aria-pressed={mode === id} onClick={() => { if (mode !== id) { setSerialized(''); setMode(id) } }}><Icon size={15}/></button>)}</div>
       <button className="icon-button" aria-label="Copy selected JSON value" disabled={selected === undefined} onClick={() => void copy(selected)}><Scan size={15}/></button>
-      <button className="icon-button" aria-label="Copy JSON" onClick={() => void copy(value)}><Copy size={15}/></button>
-      <button className="icon-button" aria-label="Export JSON" onClick={download}><Download size={15}/></button>
+      <button className="icon-button" aria-label="Copy JSON" disabled={value === null} onClick={() => void copy(value)}><Copy size={15}/></button>
+      <button className="icon-button" aria-label="Export JSON" disabled={value === null} onClick={download}><Download size={15}/></button>
     </div>
     <div className="json-tools">
       <input aria-label="Search within JSON" placeholder="Search within JSON" value={query} onChange={e => { setQuery(e.target.value); setLimit(pageSize); setMode('tree') }}/>
       <button className="icon-button" aria-label="Expand all" disabled={mode !== 'tree'} onClick={() => { setAll(true); setClosed(new Set()) }}><Maximize2 size={15}/></button>
       <button className="icon-button" aria-label="Collapse all" disabled={mode !== 'tree'} onClick={() => { setAll(false); setOpen(new Set()) }}><Minimize2 size={15}/></button>
-      <span role="status">{notice}</span>
+      <span role="status">{source === 'snapshot' && !value ? observed?.error ?? (observed ? 'Snapshot unavailable.' : 'Loading snapshot…') : notice}</span>
     </div>
     {mode === 'tree' ? <div className="json-tree">{rows.slice(0, limit).map(row => <div key={row.path} className="json-row" style={{ paddingInlineStart: Math.min(row.depth, 18) * 15 + 8 }}>
       {row.group && <button aria-label={'Toggle ' + row.key} disabled={!!filtered} aria-expanded={all ? !closed.has(row.path) : open.has(row.path)} onClick={() => toggle(row.path)}>{(all ? !closed.has(row.path) : open.has(row.path)) ? '-' : '+'}</button>}

@@ -5,7 +5,7 @@ use serde_json::{json, Value};
 use std::time::{Duration, Instant};
 use std::{
     net::{IpAddr, SocketAddr},
-    sync::LazyLock,
+    sync::{Arc, LazyLock},
 };
 use tokio::sync::{OnceCell, Semaphore};
 use x509_parser::prelude::*;
@@ -247,17 +247,27 @@ fn outcome(result: Result<Value>) -> Value {
 }
 
 async fn hosting(client: &Client, addresses: &[IpAddr]) -> Result<Value> {
+    let v4 = Arc::new(OnceCell::new());
+    let v6 = Arc::new(OnceCell::new());
     let mut tasks = tokio::task::JoinSet::new();
     for &ip in addresses {
         let client = client.clone();
+        let cache = if ip.is_ipv4() { v4.clone() } else { v6.clone() };
         tasks.spawn(async move {
             let address = ip.to_string();
             let reverse = ptr(ip);
             let query = [("resource",address.as_str())];
-            let (location, reverse, routing) = tokio::join!(geo(&client,&address),
+            let allocation = async {
+                let endpoint = if ip.is_ipv4() { "https://data.iana.org/rdap/ipv4.json" } else { "https://data.iana.org/rdap/ipv6.json" };
+                let bootstrap = cache.get_or_init(|| get(&client, endpoint, &[])).await.as_ref().map_err(Clone::clone)?;
+                let url = crate::intelligence::allocation_url(bootstrap, ip)
+                    .ok_or("No supported registry covers this address.")?;
+                get(&client, url.as_str(), &[]).await.map(|record| json!({"source":url.as_str(),"record":record}))
+            };
+            let (location, reverse, routing, allocation) = tokio::join!(geo(&client,&address),
                 dns(&client,RESOLVERS[0],&reverse,"PTR"),
-                get(&client,"https://stat.ripe.net/data/network-info/data.json",&query));
-            json!({"ip":address,"geo":outcome(location),"reverse":outcome(reverse),"routing":{"source":"RIPEstat","response":outcome(routing)}})
+                get(&client,"https://stat.ripe.net/data/network-info/data.json",&query), allocation);
+            json!({"ip":address,"geo":outcome(location),"reverse":outcome(reverse),"routing":{"source":"RIPEstat","response":outcome(routing)},"allocation":outcome(allocation)})
         });
     }
     let mut records = Vec::new();
@@ -491,6 +501,7 @@ async fn request(client: &Client, name: &str, initial: Url) -> Result<Value> {
             indicators = technologies(&references);
             row["referenced_resources"] = json!(references);
         }
+        indicators.extend(crate::fingerprints::header_indicators(&row["headers"]));
         for header in ["server", "x-powered-by", "via", "cf-ray", "x-vercel-id"] {
             if let Some(value) = row["headers"].get(header) {
                 indicators
@@ -588,28 +599,7 @@ impl RunSources {
                     &[("q", &format!("%.{name}")), ("output", "json")],
                 )
                 .await?;
-                let suffix = format!(".{name}");
-                let mut entries = std::collections::BTreeMap::new();
-                for item in data.as_array().ok_or("Unexpected CT response.")? {
-                    for host in item["name_value"].as_str().unwrap_or_default().lines() {
-                        let host = host.to_ascii_lowercase();
-                        if host.ends_with(&suffix) && super::domain(&host).is_ok() {
-                            entries.entry(host).or_insert_with(||json!({"certificate_id":item["id"],"issuer":item["issuer_name"],"logged_at":item["entry_timestamp"]}));
-                        }
-                    }
-                }
-                let names: std::collections::BTreeMap<_, _> =
-                    entries.into_iter().take(250).collect();
-                let jobs = names
-                    .keys()
-                    .take(8)
-                    .flat_map(|name| ["A", "AAAA"].map(|kind| (RESOLVERS[0], name.clone(), kind)))
-                    .collect();
-                let resolution = queries(client, jobs).await;
-                Ok(
-                    json!({"source":"crt.sh","method":"Certificate Transparency search","names":names,
-                "resolution":resolution,"limitation":"Up to 250 names, with DNS resolution attempted for the first eight names."}),
-                )
+                crate::intelligence::certificate_names(name, &data)
             }
             _ => Err("Unknown collector".into()),
         }

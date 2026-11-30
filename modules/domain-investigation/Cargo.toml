@@ -16,3 +16,4 @@ x509-parser = "0.17"
 dom_query = "0.30"
 serde = { version = "1", features = ["derive"] }
 ring = "0.17"
+ipnet = "2"

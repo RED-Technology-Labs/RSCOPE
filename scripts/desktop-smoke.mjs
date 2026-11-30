@@ -335,6 +335,11 @@ try {
     await screenshot('release-overview')
   }
   await click('Focus infrastructure object')
+  await click('Show 2D topology')
+  await waitFor(() => js('document.querySelectorAll(".intelligence-graph line").length > 0'), 'Canonical relationships did not render in 2D.')
+  await js('[...document.querySelectorAll(".intelligence-graph button")].find(button => button.textContent === "example.com").click()')
+  assert.equal(await js('document.querySelector(".inspection h2")?.textContent'), 'example.com')
+  await click('Show 3D topology')
   await click('Close Investigation topology')
   await waitFor(() => js('!document.querySelector(".infrastructure canvas")'), 'Closed topology retained a canvas.')
   await click('Investigation')
@@ -351,6 +356,8 @@ try {
   }
   await click('Raw')
   await waitFor(() => js('document.querySelector(".json-raw")?.value.startsWith("[{")'), 'Raw JSON was unavailable.')
+  await js(`(() => { const select = document.querySelector('.json-tools select'); select.value = 'snapshot'; select.dispatchEvent(new Event('change', { bubbles: true })) })()`)
+  await waitFor(() => js('document.querySelector(".json-raw")?.value.includes("schema_version")'), 'Unified snapshot JSON was unavailable.')
   await click('Close JSON')
   await click('History')
   await waitFor(() => js('!!document.querySelector(".history-row")?.textContent.includes("example.com")'), 'Completed run absent from History.')

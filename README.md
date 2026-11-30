@@ -38,12 +38,12 @@ Source failures are recorded independently. GeoIP is approximate, topology is lo
 
 ## Getting started
 
-Download the package for your operating system and CPU from [v0.1.6-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.6-alpha). Check its SHA-256 against `SHA256SUMS-desktop.txt`.
+See [v0.1.6-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.6-alpha) for currently published downloads. The Windows installer checksum is in `SHA256SUMS.txt`. The build instructions below let you try changes from the repository.
 
 | Platform | Package and installation |
 | --- | --- |
 | Windows x64 | Run the setup executable and launch **R-SCOPE** from the Start menu. Tested on Windows 11 x64. |
-| Linux x64 or ARM64 | Use DEB for Debian-based distributions, RPM for RPM-based distributions, or AppImage on a compatible glibc desktop. Linux builds use Ubuntu 22.04 as the baseline. Native packages require compatible GTK 3 and WebKitGTK 4.1. |
+| Linux x64 or ARM64 | Use DEB for Debian-based distributions or RPM for RPM-based distributions. The source build can also produce an AppImage on a compatible glibc desktop. Native packages require compatible GTK 3 and WebKitGTK 4.1. |
 | macOS Intel or Apple Silicon | Open the matching DMG and copy **R-SCOPE** to Applications. The alpha disk images are provided without Apple notarization. |
 
 ```powershell
@@ -65,7 +65,7 @@ npm run tauri -- dev
 
 `npm run tauri -- build` builds the optimized native desktop application and its platform packages. The packages are under `target/release/bundle/` for the default native target.
 
-Enter `example.com` in the toolbar to start. Open a completed stage to inspect its evidence, or open History to revisit a saved run.
+Enter `example.com` in the toolbar to start. Inspect **Registration**, **Subdomains**, **IP & ASN**, and **Technology**. Open **Investigation topology** and select **2D** for the canonical graph, or open **View JSON** and choose **Unified snapshot (references)**. History reopens saved runs.
 
 ## Project goals and architecture
 

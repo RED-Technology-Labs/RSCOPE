@@ -18,7 +18,7 @@ export interface InvestigationSnapshot {
     normalized: unknown
     collected_at: string
     classification: 'observed' | 'measured' | 'inferred' | 'estimated' | 'simulated'
-    provenance: 'public_lookup' | 'local_measurement' | 'local_calculation'
+    provenance: 'public_lookup' | 'local_measurement' | 'local_calculation' | 'historical'
     confidence: number
     verification: 'verified' | 'unverified' | 'unavailable'
     evidence_ids: string[]

@@ -1,5 +1,7 @@
 # Scope and security
 
+CT-generated names are treated as historical evidence. Their appearance never schedules additional network measurement. IP RDAP operates on public addresses already observed for the submitted target.
+
 | Mode | Boundary |
 | --- | --- |
 | Passive | Public registries, recursive DNS, historical observations and offline datasets. Disclose the query targets sent to third parties. |
