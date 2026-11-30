@@ -9,9 +9,8 @@ import { stored } from '../services/workspace.service'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import {
-  Activity, Archive, ArrowUpRight, Bell, Box, Cable, ChevronDown, ChevronLeft, ChevronRight,
-  CircleHelp, Database, Globe2, Grid2X2, Layers3, Library, List, Monitor, Network,
-  PanelBottom, PanelRight, Plus, Radar, Search, Server, Settings2, Shield, Square, Waypoints, X,
+  Archive, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, FileJson, Globe2, List, Network,
+  PanelBottom, PanelRight, Plus, Radar, Search, Settings2, Square, Waypoints, X,
   type LucideIcon,
 } from 'lucide-react'
 import { useEffect, useState, type ComponentType } from 'react'
@@ -32,19 +31,13 @@ const defaults: Preferences = { geo: true, expanded: true, inspector: true, bott
 type ContentProps = { prefs: Preferences; change: (next: Partial<Preferences>) => void }
 type Module = { title: string; icon: LucideIcon; workspace?: ComponentType<ContentProps>; inspector?: ComponentType; activity?: ComponentType }
 const moduleRegistry: Module[] = [
-  { title: 'Overview', icon: Grid2X2, workspace: Scene, inspector: Inspector, activity: ActivityPanel },
   { title: 'Investigation', icon: Radar, workspace: Investigation, inspector: Inspector, activity: ActivityPanel },
-  { title: 'Internet Intelligence', icon: Network }, { title: 'Globe', icon: Globe2, workspace: Scene, inspector: Inspector, activity: ActivityPanel },
-  { title: 'Local Systems', icon: Monitor }, { title: 'Linux Servers', icon: Server }, { title: 'Windows Systems', icon: Grid2X2 },
-  { title: 'Hosting', icon: Layers3 }, { title: 'Databases', icon: Database }, { title: 'Docker', icon: Box },
-  { title: 'Network', icon: Cable }, { title: 'Monitoring', icon: Activity }, { title: 'Performance', icon: Activity },
-  { title: 'Security', icon: Shield }, { title: 'Scenarios', icon: Plus }, { title: 'Architecture', icon: Network },
-  { title: 'Component Library', icon: Library }, { title: 'Learning Lab', icon: CircleHelp },
-  { title: 'JSON', icon: List, workspace: JsonExplorer, inspector: Inspector },
+  { title: 'Globe', icon: Globe2, workspace: Scene, inspector: Inspector, activity: ActivityPanel },
   { title: 'Infrastructure', icon: Network, workspace: Infrastructure, inspector: Inspector, activity: ActivityPanel },
   { title: '3D Timeline', icon: Waypoints, workspace: TimelineWorkspace, inspector: Inspector, activity: ActivityPanel },
   { title: 'History', icon: Archive, workspace: History, inspector: Inspector, activity: ActivityPanel },
-  { title: 'Alerts', icon: Bell }, { title: 'Plugins', icon: Box }, { title: 'Settings', icon: Settings2, workspace: Settings },
+  { title: 'Settings', icon: Settings2, workspace: Settings },
+  { title: 'JSON', icon: FileJson, workspace: JsonExplorer, inspector: Inspector },
 ]
 function Settings({ prefs, change }: ContentProps) {
   return <section className="page"><h1>Settings</h1><label className="setting"><input type="checkbox" checked={prefs.geo} onChange={e => change({ geo: e.target.checked })}/> Look up approximate public-IP location at startup</label><p>Uses ipwho.is. The lookup does not ask for device location.</p></section>
@@ -60,7 +53,7 @@ export function App() {
   const [palette, setPalette] = useState(false)
   const [paletteQuery, setPaletteQuery] = useState('')
   const evidence = investigationEvidence(events)
-  const current = moduleRegistry.find(entry => entry.title === module)!
+  const current = moduleRegistry.find(entry => entry.title === module) ?? moduleRegistry[0]
   const Workspace = current.workspace
   const Details = current.inspector
   const Bottom = current.activity
@@ -69,9 +62,12 @@ export function App() {
     let alive = true
     const subscription = listen<Event>('investigation', ({ payload }) => {
       const s = useWorkspace.getState()
-      if (s.id === payload.id && !s.events.some(e => e.sequence === payload.sequence)) update({ events: [...s.events, payload] })
+      if (s.id === payload.id && !s.events.some(e => e.sequence === payload.sequence)) update({ events: [...s.events, payload].sort((a, b) => a.sequence - b.sequence) })
       if (payload.stage === 'Investigation' && payload.status !== 'started') {
-        update({ active: '' })
+        if (s.active === payload.id) update({ active: '' })
+        void stored(payload.id).then(events => {
+          if (alive && useWorkspace.getState().id === payload.id) update({ events })
+        }).catch(e => { if (alive) setError(String(e)) })
         void loadHistory().catch(e => setError(String(e)))
       }
     })
@@ -80,8 +76,9 @@ export function App() {
       if (!alive) return
       const next = { ...defaults, ...saved }
       const allowed = (title: string) => moduleRegistry.some(m => m.title === title)
-      const restored = restoreTabs(next.tabs, allowed)
-      const selected = restored.find(t => t.id === saved.tabId) ?? restored.find(t => t.title === saved.module) ?? restored[0] ?? defaultTab
+      const legacy = next.tabs.map(tab => (typeof tab === 'string' ? tab : tab.title) === 'Overview' ? 'Globe' : tab)
+      const restored = restoreTabs(legacy, allowed)
+      const selected = restored.find(t => t.id === saved.tabId) ?? restored.find(t => t.title === (saved.module === 'Overview' ? 'Globe' : saved.module)) ?? restored[0] ?? defaultTab
       setPrefs(next)
       update({ inspectorOpen: next.inspector, tabs: restored.length ? restored : [defaultTab], module: selected.title, tabId: selected.id })
       if (next.lastRunId) {
@@ -124,6 +121,7 @@ export function App() {
   async function submit(value = input) {
     const id = crypto.randomUUID()
     const previous = useWorkspace.getState()
+    if (previous.active) return
     update({ id, active: id, events: [], result: null, replay: null })
     setError('')
     try {
@@ -136,9 +134,23 @@ export function App() {
       setError(String(e))
     }
   }
+  function search() {
+    const query = input.trim()
+    if (!ready || useWorkspace.getState().active) return
+    if (!query) {
+      setError('Enter a domain, IP, ASN, or command.')
+      return
+    }
+    if (/[.\u3002\uff0e\uff61]/.test(query) && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(query)) {
+      void submit(query)
+    } else {
+      setPaletteQuery(query)
+      setPalette(true)
+    }
+  }
   const running = events.some(e => e.status === 'started') && active
   return <div className={'shell ' + (prefs.expanded ? 'expanded' : '')}>
-    <CommandPalette open={palette} initialQuery={paletteQuery} close={() => setPalette(false)} workspaces={moduleRegistry.filter(m => m.workspace).map(m => m.title)} runs={runs}
+    <CommandPalette open={palette} initialQuery={paletteQuery} close={() => setPalette(false)} workspaces={moduleRegistry.map(m => m.title)} runs={runs}
       ready={ready && !active} recent={prefs.recent} addresses={evidence.addresses.map(a => a.ip)}
       asns={evidence.addresses.flatMap(a => a.hosting?.routing?.response?.data?.asns ?? []).map(asn => 'AS' + asn)}
       investigate={value => void submit(value)} openRun={run => void openRun(run)} go={title => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}
@@ -148,7 +160,7 @@ export function App() {
         inspect({ title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } })
       }}/>
     <aside className="rail"><button className="brand-mark" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}><img className="brand-icon" src={radarMark} alt=""/><span className="brand-wordmark" aria-hidden="true"><b>R-Scope</b><small>Domain Intelligence</small></span></button>
-      <nav aria-label="Modules"> {moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}>
+      <nav aria-label="Modules"> {moduleRegistry.filter(m => m.title !== 'JSON').map(({ title, icon: Icon }) => <button key={title} aria-label={title} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}>
         <Icon size={18}/><span className="rail-label" aria-hidden="true">{title}</span>
       </button>)}</nav>
       <button className="rail-toggle" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}>{prefs.expanded ? <ChevronLeft/> : <ChevronRight/>}</button>
@@ -156,7 +168,7 @@ export function App() {
     <div className="surface">
       <header className="toolbar">
         <div className="workspace-tools"><WorkspaceTabs/><button className="icon-button" aria-label="Open workspace" onClick={() => { setPaletteQuery(''); setPalette(true) }}><Plus size={16}/></button></div>
-        <form onSubmit={e => { e.preventDefault(); if (ready && !active) { if (input.trim().includes('.') && !/^(?:\d{1,3}\.){3}\d{1,3}$/.test(input.trim())) void submit(); else { setPaletteQuery(input.trim()); setPalette(true) } } }}>
+        <form onSubmit={event => { event.preventDefault(); search() }}>
           <Search size={17}/><input aria-label="Public domain" value={input} placeholder="Enter a domain, IP, ASN, or command" onChange={e => setInput(e.target.value)} required/>
           <button type="button" className="shortcut-key" aria-label="Global search" onClick={() => { setPaletteQuery(''); setPalette(true) }}><kbd>Ctrl + K</kbd></button>
           <button className="icon-button" aria-label="Investigate" disabled={!ready || !!active}><ArrowUpRight size={16}/></button>

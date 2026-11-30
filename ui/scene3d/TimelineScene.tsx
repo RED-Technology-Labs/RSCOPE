@@ -25,7 +25,7 @@ function Stage({ row, length, elapsed, reduced, selected, select, parent }: Omit
   const width = Math.max(.58, (row.end - row.start) / Math.max(1, length) * 9)
   const progress = Math.max(0, Math.min(1, (elapsed - row.start) / Math.max(1, row.end - row.start)))
   const status = stageAt(row, elapsed)
-  const tone = visualColor(status === 'completed' ? 'status-success' : ['cancelled', 'unavailable'].includes(status) ? 'status-danger' : status === 'running' ? 'status-warning' : 'border-highlight')
+  const tone = visualColor(status === 'completed' ? 'status-success' : ['cancelled', 'unavailable', 'failed'].includes(status) ? 'status-danger' : status === 'running' ? 'status-warning' : 'border-highlight')
   useFrame(() => {
     if (presentation.current) presentation.current.scale.y = reduced ? 1 : .22 + .78 * Math.min(1, (elapsed - row.start) / 180)
     if (particle.current) particle.current.position.x = progress * width

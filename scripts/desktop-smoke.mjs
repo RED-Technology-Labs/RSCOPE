@@ -193,19 +193,33 @@ try {
   await click('Toggle activity panel')
   assert(await js('!document.querySelector(".bottom")'))
   await click('Toggle activity panel')
-  await click('Security (planned)')
-  assert(await js('document.querySelector("main").innerText.includes("This module is planned.")'))
-  await click('Close Security')
+  const destinations = await js(`[...document.querySelectorAll('.rail nav button')].map(b => [b.getAttribute('aria-label'), b.querySelector('svg').innerHTML])`)
+  assert.deepEqual(destinations.map(([name]) => name), ['Investigation','Globe','Infrastructure','3D Timeline','History','Settings'])
+  assert.equal(new Set(destinations.map(([, icon]) => icon)).size, destinations.length)
+  await click('History')
+  await click('Investigation')
+  await js(`document.querySelector('.tabs [aria-selected=true]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 160, clientY: 60 }))`)
+  await click('Close tabs to the right')
+  assert.equal(await js('document.querySelectorAll(".tabs [role=tab]").length'), 1)
+  await send('Performance.enable')
+
   await submit('https://example.com')
   await waitFor(() => js('document.querySelector("[role=alert]")?.textContent.includes("domain name")'), 'Invalid domain was accepted.')
-  for (let i = 0; i < 9 && await js('document.querySelector(".geographic-labels").dataset.lod !== "country"'); i++) {
-    await zoom()
+  await waitFor(() => js('!!document.querySelector(".geographic-labels")?.dataset.lod'), 'Globe did not remount after closing workspace tabs.')
+  const currentCenter = await js('(() => { const r = document.querySelector("canvas").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()')
+  for (let i = 0; i < 9 && await js('document.querySelector(".geographic-labels")?.dataset.lod === "continent"'); i++) {
+    await send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...currentCenter, deltaX: 0, deltaY: -120 })
     await delay(125)
   }
-  await waitFor(() => js('document.querySelector(".geographic-labels").dataset.lod !== "continent"'), 'Could not zoom before testing investigation camera reset.')
+  await waitFor(() => js('["country","city"].includes(document.querySelector(".geographic-labels")?.dataset.lod)'), 'Could not zoom before testing investigation camera reset.')
   await submit('example.com')
   await waitFor(() => js('!!document.querySelector(".event-list i.started")'), 'Progressive stage events were absent.')
-  await waitFor(() => js('document.querySelector(".geographic-labels").dataset.lod === "continent"'), 'New investigation did not reset the globe camera.')
+  const duplicate = await js(`window.__TAURI_INTERNALS__.invoke('investigate', {
+    input: 'example.com', id: crypto.randomUUID()
+  }).then(() => '', error => String(error))`)
+  assert.match(duplicate, /Finish or cancel the current investigation/)
+
+  await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "continent"'), 'New investigation did not reset the globe camera.')
   const run = await waitFor(async () => {
     const latest = (await invoke('history')).at(0)
     return latest?.domain === 'example.com' && latest.status === 'completed' && latest
@@ -219,10 +233,15 @@ try {
   const geoHosts = hosts.filter(h => typeof h.geo?.record?.latitude === 'number' && typeof h.geo?.record?.longitude === 'number')
   console.log('Collector states:', events.filter(e => e.status !== 'started').map(e => [e.stage, e.status, e.data?.message].filter(Boolean)))
   console.log('Address observations with GeoIP:', geoHosts.length)
+  const { metrics } = await send('Performance.getMetrics')
+  console.log('WebView snapshot:', Object.fromEntries(metrics.filter(({ name }) => ['JSHeapUsedSize', 'Nodes', 'TaskDuration'].includes(name)).map(metric => [metric.name, metric.value])))
   if (geoHosts.length) assert(await js('document.querySelector(".scene-foot").textContent.includes("GeoIP relationships")'))
   else assert(await js('!document.querySelector(".scene-foot").textContent.includes("GeoIP relationships")'))
   const distinctAddresses = [...new Set(find('DNS').data.observations.flatMap(row => (row.answers ?? []).filter(a => [1, 28].includes(a.type)).map(a => a.data)))]
-  assert(distinctAddresses.length > 1)
+  assert(distinctAddresses.filter(ip => !ip.includes(':')).length > 1, 'Expected multiple observed IPv4 addresses.')
+  assert(distinctAddresses.some(ip => ip.includes(':')), 'Expected observed IPv6 addresses.')
+  assert(find('DNS').data.observations.some(row => row.type === 'NS' && row.answers?.length), 'Expected an observed NS record.')
+  assert(find('Web').data.https.chain.some(row => row.certificate?.validity === 'valid'), 'Expected valid TLS leaf evidence.')
   for (const ip of distinctAddresses) assert(await js(`document.querySelector(".domain-meta").textContent.includes(${JSON.stringify(ip)})`), 'Address absent from investigation header: ' + ip)
   await click('Infrastructure')
   await waitFor(() => js('document.querySelectorAll(".device-labels span:not([hidden])").length > 3'), 'Isometric nodes were outside the rendered viewport.')
@@ -291,10 +310,30 @@ try {
   await js('document.querySelector(".relationships button").click()')
   assert(await js('!!document.querySelector(".inspection .evidence")'))
   await click('Events')
-  await submit('iana.org')
+  await submit('b\u00fccher.de')
   await waitFor(() => js('!!document.querySelector(".event-list i.started")'), 'Cancellation run did not start.')
   await click('Cancel')
-  await waitFor(async () => (await invoke('history')).at(0)?.status === 'cancelled', 'Cancellation did not persist.')
+  const cancelled = await waitFor(async () => {
+    const last = (await invoke('history')).at(0)
+    return last?.status === 'cancelled' && last
+  }, 'Cancellation did not persist.')
+  assert.equal(cancelled.domain, 'xn--bcher-kva.de')
+  const cancelledEvents = await invoke('events', JSON.stringify({ id: cancelled.id }))
+  assert(cancelledEvents.some(event => event.stage !== 'Investigation' && event.status === 'cancelled'))
+  for (const stage of new Set(cancelledEvents.filter(e => e.status === 'started').map(e => e.stage))) {
+    assert(cancelledEvents.some(e => e.stage === stage && e.status !== 'started'), 'Stage remained running: ' + stage)
+  }
+  const missing = 'rscope-missing-' + Date.now() + '.iana.org'
+  await submit(missing)
+  const absent = await waitFor(async () => {
+    const latest = (await invoke('history')).at(0)
+    return latest?.domain === missing && latest.status !== 'running' && latest
+  }, 'Nonexistent domain investigation did not settle.', 60_000)
+  const absentEvents = await invoke('events', JSON.stringify({ id: absent.id }))
+  const absentDns = absentEvents.find(e => e.stage === 'DNS' && e.status !== 'started')
+  assert(absentDns?.data?.observations?.some(row => row.outcome === 'nxdomain'), 'Expected DNS NXDOMAIN evidence for the nonexistent hostname.')
+  assert(!absentDns.data.observations.some(row => row.outcome === 'answered'), 'The nonexistent hostname had unexpected answers.')
+  console.log('Verified IDN cancellation and DNS NXDOMAIN.')
   await click('History')
   await click('example.com')
   await click('View JSON')

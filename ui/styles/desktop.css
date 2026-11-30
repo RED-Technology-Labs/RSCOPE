@@ -64,7 +64,7 @@ button.chosen{color:var(--text-primary);border-bottom-color:var(--accent)}
 .relationships svg{display:inline}
 i{display:inline-block;width:7px;height:7px;background:var(--text-muted);border-radius:2px;flex:none}
 i.ok,i.completed{background:var(--green)}
-i.unavailable,i.cancelled{background:var(--red)}
+i.unavailable,i.failed,i.cancelled{background:var(--red)}
 i.running,i.started{background:var(--yellow);animation:signal 1.2s ease-in-out infinite alternate}
 @keyframes signal{to{transform:translateX(2px);opacity:.45}}
 @media(prefers-reduced-motion:reduce){*{animation:none!important}}
@@ -259,7 +259,7 @@ kbd { color: var(--text-secondary); font-size: 10px; border: 1px solid var(--bor
 .timeline-bar,.timeline-playhead { position:absolute; top:0; bottom:0; min-width:4px; border-radius:3px; background:var(--text-muted); }
 .timeline-bar.completed { background:var(--status-success); }
 .timeline-bar.running { background:var(--status-warning); }
-.timeline-bar.cancelled,.timeline-bar.unavailable { background:var(--status-danger); }
+.timeline-bar.cancelled,.timeline-bar.failed,.timeline-bar.unavailable { background:var(--status-danger); }
 .timeline-bar.pending { visibility:hidden; }
 .timeline-playhead { min-width:1px; background:var(--text-primary); }
 @property --scroll-visibility { syntax: "<number>"; inherits:true; initial-value:0; }
