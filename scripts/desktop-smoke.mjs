@@ -1,10 +1,14 @@
 import assert from 'node:assert/strict'
 import { spawn } from 'node:child_process'
+import { mkdtemp, rm, writeFile } from 'node:fs/promises'
+import { tmpdir } from 'node:os'
+import { dirname, join, resolve } from 'node:path'
 import { once } from 'node:events'
 import { createServer } from 'node:net'
 import { setTimeout as delay } from 'node:timers/promises'
 
 const executable = process.argv[2] ?? 'src-tauri/target/debug/rscope.exe'
+const profile = await mkdtemp(join(tmpdir(), 'rscope-smoke-'))
 const portServer = createServer().listen(0, '127.0.0.1')
 await once(portServer, 'listening')
 const { port } = portServer.address()
@@ -37,7 +41,7 @@ async function js(expression) {
 }
 async function start() {
   child = spawn(executable, [], {
-    env: { ...process.env, WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port },
+    env: { ...process.env, RSCOPE_TEST_DATA_DIR: profile, WEBVIEW2_USER_DATA_FOLDER: join(profile, 'WebView2'), WEBVIEW2_ADDITIONAL_BROWSER_ARGUMENTS: '--remote-debugging-port=' + port },
     windowsHide: false,
     stdio: 'ignore',
   })
@@ -95,6 +99,21 @@ async function exerciseCamera() {
   assert.notEqual(await image(), afterOrbit, 'Zooming did not change the rendered camera view.')
   await click('Reset camera')
 }
+async function screenshot(name) {
+  if (!process.env.RSCOPE_SCREENSHOT_DIR) return
+  const image = await send('Page.captureScreenshot', { format: 'png' })
+  await writeFile(join(process.env.RSCOPE_SCREENSHOT_DIR, name + '.png'), Buffer.from(image.data, 'base64'))
+}
+async function enter(selector, value) {
+  await js(`(() => {
+    const input = document.querySelector(${JSON.stringify(selector)})
+    Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, 'value').set.call(input, ${JSON.stringify(value)})
+    input.dispatchEvent(new Event('input', { bubbles: true }))
+  })()`)
+}
+async function key(selector, key, options = {}) {
+  await js(`document.querySelector(${JSON.stringify(selector)}).dispatchEvent(new KeyboardEvent('keydown', { bubbles: true, key: ${JSON.stringify(key)}, ...${JSON.stringify(options)} }))`)
+}
 async function submit(domain) {
   await js(`(() => {
     const input = document.querySelector('input[aria-label="Public domain"]')
@@ -109,11 +128,39 @@ async function invoke(command, argumentsExpression = '{}') {
 
 try {
   await start()
+  await click('Settings')
+  await js('document.querySelector(".setting input").click()')
   await click('Investigation')
   assert(await waitFor(() => js('!!document.querySelector("canvas")?.getContext("webgl2")'), 'WebGL 2 globe unavailable.'))
   if (await js(`!!document.querySelector('[aria-label="Pause rotation"]')`)) await click('Pause rotation')
   await exerciseCamera()
+  await delay(1100)
+  await screenshot('globe')
+  await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "continent"'), 'Distant globe labels did not collapse.')
+  const center = await js('(() => { const r = document.querySelector("canvas").getBoundingClientRect(); return { x: r.x + r.width / 2, y: r.y + r.height / 2 } })()')
+  const zoom = async () => send('Input.dispatchMouseEvent', { type: 'mouseWheel', ...center, deltaX: 0, deltaY: -120 })
+  for (let i = 0; i < 5 && await js('document.querySelector(".geographic-labels").dataset.lod === "continent"'); i++) { await zoom(); await delay(125) }
+  await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "country"'), 'Medium globe labels did not activate.')
+  for (let i = 0; i < 12 && await js('document.querySelector(".geographic-labels").dataset.lod !== "city"'); i++) { await zoom(); await delay(125) }
+  await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "city"'), 'Close globe city detail did not activate.', 7_000)
+  await waitFor(() => js('!!document.querySelector(".geographic-labels[data-lod=city] span:not([hidden])")'), 'Expected populated-place labels at the initial camera position.', 5_000)
+  await screenshot('globe-close')
+  await click('Reset camera')
   await click('Resume rotation')
+  await waitFor(() => js('document.querySelector(".geographic-labels")?.dataset.lod === "continent"'), 'Camera reset did not restore distant globe.')
+  await screenshot('globe')
+  await key('body', 'k', { ctrlKey: true })
+  await waitFor(() => js('!!document.querySelector(".command-palette[open] input:focus")'), 'Ctrl+K did not focus global search.')
+  await enter('.command-input input', 'Globe')
+  await key('.command-input input', 'ArrowDown')
+  await key('.command-input input', 'Enter')
+  await waitFor(() => js('!document.querySelector(".command-palette[open]")'), 'Enter did not close global search.')
+  await click('Investigation')
+  await key('body', 'k', { ctrlKey: true })
+  await key('.command-input input', 'Escape')
+  await waitFor(() => js('!document.querySelector(".command-palette[open]")'), 'Escape did not close global search.')
+  assert(await js('document.querySelector(".domain-meta").textContent.includes("Search for a public domain")'))
+
   await click('Toggle navigation')
   assert(await js('document.querySelector(".shell").classList.contains("expanded")'))
   await click('Toggle navigation')
@@ -145,6 +192,33 @@ try {
   console.log('Address observations with GeoIP:', geoHosts.length)
   if (geoHosts.length) assert(await js('document.querySelector(".scene-foot").textContent.includes("GeoIP relationships")'))
   else assert(await js('!document.querySelector(".scene-foot").textContent.includes("GeoIP relationships")'))
+  const distinctAddresses = [...new Set(find('DNS').data.observations.flatMap(row => (row.answers ?? []).filter(a => [1, 28].includes(a.type)).map(a => a.data)))]
+  assert(distinctAddresses.length > 1)
+  for (const ip of distinctAddresses) assert(await js(`document.querySelector(".domain-meta").textContent.includes(${JSON.stringify(ip)})`), 'Address absent from investigation header: ' + ip)
+  await click('Infrastructure')
+  await waitFor(() => js('document.querySelectorAll(".device-labels span:not([hidden])").length > 3'), 'Isometric nodes were outside the rendered viewport.')
+  const meshPoint = await js('(() => { const r = document.querySelector(".device-labels span").getBoundingClientRect(); return { x: r.left + r.width / 2, y: r.bottom + 11 } })()')
+  await send('Input.dispatchMouseEvent', { type: 'mousePressed', ...meshPoint, button: 'left', buttons: 1, clickCount: 1 })
+  await send('Input.dispatchMouseEvent', { type: 'mouseReleased', ...meshPoint, button: 'left', buttons: 0, clickCount: 1 })
+  await waitFor(() => js('document.querySelector(".inspection h2")?.textContent === "example.com"'), 'Isometric selection did not inspect evidence.')
+  await click('Reset infrastructure camera')
+  await delay(900)
+  await screenshot('infrastructure')
+  await click('Focus infrastructure object')
+  await click('Close Infrastructure')
+  await waitFor(() => js('!document.querySelector(".infrastructure canvas")'), 'Closed topology retained a canvas.')
+  await click('Investigation')
+  await click('View JSON')
+  await click('Expand all')
+  await waitFor(() => js('document.querySelector(".json-tree").textContent.includes("sequence")'), 'JSON did not render evidence fields.')
+  await enter('.json-tools input', 'example.com')
+  await waitFor(() => js('document.querySelector(".json-tree").textContent.includes("example.com")'), 'JSON search missed observed evidence.')
+  await click('Formatted')
+  await waitFor(() => js('document.querySelector(".json-raw")?.value.includes("example.com")'), 'JSON worker did not format evidence.')
+  await click('Raw')
+  await waitFor(() => js('document.querySelector(".json-raw")?.value.startsWith("[{")'), 'Raw JSON was unavailable.')
+  await click('Close JSON')
+  await click('Investigation')
   await click('Relationships')
   assert(await js('!!document.querySelector(".relationships button")'))
   await js('document.querySelector(".relationships button").click()')
@@ -153,17 +227,30 @@ try {
   await waitFor(() => js('!!document.querySelector(".event-list i.started")'), 'Cancellation run did not start.')
   await click('Cancel')
   await waitFor(async () => (await invoke('history')).at(0)?.status === 'cancelled', 'Cancellation did not persist.')
+  await click('History')
+  await click('example.com')
+  await click('View JSON')
+  await waitFor(async () => (await invoke('preferences')).tabId?.includes('JSON'), 'Workspace preferences did not persist.')
   await stop()
   await start()
+  await waitFor(() => js('document.querySelector(".json-view header span")?.textContent.match(/^[1-9]/)?.[0]'), 'Saved JSON tab did not restore.')
   assert((await invoke('history')).some(r => r.id === run.id && r.status === 'completed'))
   assert.deepEqual(await invoke('events', JSON.stringify({ id: run.id })), events)
   await click('History')
   await click('example.com')
   await waitFor(() => js('!!document.querySelector(".investigation .stages .completed")'), 'Stored investigation did not reopen.')
+  await js(`document.querySelector('.tabs [aria-selected=true]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 160, clientY: 60 }))`)
+  await click('Close other tabs')
+  assert.equal(await js('document.querySelectorAll(".tabs [role=tab]").length'), 1)
   await click('Timeline')
   await click('Replay')
   await waitFor(() => js('!!document.querySelector(".event-list button")'), 'Stored replay did not advance.')
+  await js(`document.querySelector('.tabs [aria-selected=true]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 160, clientY: 60 }))`)
+  await click('Close all tabs')
+  assert.equal(await js('document.querySelectorAll(".tabs [role=tab]").length'), 1)
+  assert.equal(await js('document.querySelector(".tabs [aria-selected=true]").textContent'), 'Investigation')
   console.log('RSCOPE Windows desktop smoke test passed.')
 } finally {
   await stop()
+  if (dirname(resolve(profile)) === resolve(tmpdir())) await rm(profile, { recursive: true, force: true, maxRetries: 5, retryDelay: 400 }).catch(error => console.warn(error.message))
 }

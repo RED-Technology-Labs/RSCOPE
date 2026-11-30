@@ -94,6 +94,10 @@ fn main() {
     tauri::Builder::default()
         .setup(|app| {
             let dir = app.path().app_local_data_dir()?;
+            #[cfg(debug_assertions)]
+            let dir = std::env::var_os("RSCOPE_TEST_DATA_DIR")
+                .map(PathBuf::from)
+                .unwrap_or(dir);
             std::fs::create_dir_all(&dir)?;
             let path = dir.join("rscope.sqlite");
             storage::initialize(&path)?;
