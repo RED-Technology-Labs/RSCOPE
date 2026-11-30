@@ -134,3 +134,7 @@ kbd { color: var(--text-secondary); font-size: 10px; border: 1px solid var(--bor
 .geographic-labels { position: absolute; inset: 0; overflow: hidden; pointer-events: none; }
 .geographic-labels span { position: absolute; top: 0; left: 0; font-size: 10px; white-space: nowrap; color: var(--text-primary); text-shadow: 0 1px 3px #000, 0 1px 5px #000; }
 .geographic-labels[data-lod=country] span { letter-spacing: .04em; color: var(--text-secondary); }
+
+.topology-nodes { position: absolute; bottom: 36px; left: 12px; right: 12px; z-index: 4; display:flex; gap:5px; overflow:auto; scrollbar-width:thin; }
+.topology-nodes button, .device-label { padding: 3px 6px; border-radius: 4px; border: 1px solid var(--border-subtle); white-space: nowrap; background: var(--surface-1); color: var(--text-secondary); }
+.topology-nodes button[aria-pressed=true], .device-label.selected { border-color: var(--accent); color: var(--text-primary); }

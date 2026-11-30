@@ -1,3 +1,4 @@
+import { Infrastructure } from './features/infrastructure/Infrastructure'
 import { CommandPalette } from './ui/CommandPalette'
 import { investigationEvidence } from './features/investigation/evidence'
 import { stored } from './app/workspace.service'
@@ -35,6 +36,7 @@ const moduleRegistry: Module[] = [
   { title: 'Network', icon: Cable }, { title: 'Monitoring', icon: Activity }, { title: 'Performance', icon: Activity },
   { title: 'Security', icon: Shield }, { title: 'Scenarios', icon: Plus }, { title: 'Architecture', icon: Network },
   { title: 'Component Library', icon: Library }, { title: 'Learning Lab', icon: CircleHelp },
+  { title: 'Infrastructure', icon: Network, workspace: Infrastructure, inspector: Inspector, activity: ActivityPanel },
   { title: 'History', icon: Archive, workspace: History, inspector: Inspector, activity: ActivityPanel },
   { title: 'Alerts', icon: Bell }, { title: 'Plugins', icon: Box }, { title: 'Settings', icon: Settings2, workspace: Settings },
 ]
@@ -126,7 +128,7 @@ export function App() {
     <CommandPalette open={palette} close={() => setPalette(false)} workspaces={moduleRegistry.filter(m => m.workspace).map(m => m.title)} runs={runs}
       ready={ready && !active} recent={prefs.recent} addresses={evidence.addresses.map(a => a.ip)}
       asns={evidence.addresses.flatMap(a => a.hosting?.routing?.response?.data?.asns ?? []).map(asn => 'AS' + asn)}
-      investigate={value => void submit(value)} openRun={run => void openRun(run)} go={go}
+      investigate={value => void submit(value)} openRun={run => void openRun(run)} go={title => go(title, title === 'Infrastructure' ? useWorkspace.getState().id || undefined : undefined)}
       inspect={(type, value) => {
         const match = evidence.addresses.filter(a => type === 'IP' ? a.ip === value : (a.hosting?.routing?.response?.data?.asns ?? []).some((asn: unknown) => 'AS' + asn === value))
         if (module === 'Settings') go('Investigation')
@@ -134,7 +136,7 @@ export function App() {
         update({ result: { title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } } })
       }}/>
     <aside className="rail"><button className="brand-mark" title="Toggle navigation" aria-label="Toggle navigation" onClick={() => change({ expanded: !prefs.expanded })}><Radar size={23}/>{prefs.expanded && <b>RSCOPE</b>}</button>
-      <nav aria-label="Modules">{moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} title={title + (workspace ? '' : ' (planned)')} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title)}>
+      <nav aria-label="Modules">{moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} title={title + (workspace ? '' : ' (planned)')} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, title === 'Infrastructure' ? useWorkspace.getState().id || undefined : undefined)}>
         <Icon size={17}/>{prefs.expanded && <span>{title}{!workspace && <small>Planned</small>}</span>}
       </button>)}</nav>
       <button className="rail-toggle" title="Toggle navigation" aria-label="Toggle navigation" onClick={() => change({ expanded: !prefs.expanded })}>{prefs.expanded ? <ChevronLeft/> : <ChevronRight/>}</button>
