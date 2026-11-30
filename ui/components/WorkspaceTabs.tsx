@@ -1,3 +1,4 @@
+import { workspaceLabel } from '../app/product-navigation'
 import { useEffect, useRef, useState, type KeyboardEvent } from 'react'
 import { X } from 'lucide-react'
 import { useWorkspace, update } from '../stores/workspace'
@@ -43,8 +44,8 @@ export function WorkspaceTabs() {
       e.preventDefault()
       setMenu({ id: tab.id, x: Math.min(e.clientX, innerWidth - 165), y: Math.min(e.clientY, innerHeight - 138) })
     }}>
-      <button role="tab" aria-selected={tabId === tab.id} aria-controls="workspace-panel" tabIndex={tabId === tab.id ? 0 : -1} onKeyDown={e => keys(e, index)} onClick={() => activate(tab)}>{tab.title}{tab.dirty ? ' *' : ''}</button>
-      <button aria-label={'Close ' + tab.title} onClick={() => close(tab.id, 'one')}><X size={12}/></button>
+      <button role="tab" aria-selected={tabId === tab.id} aria-controls="workspace-panel" tabIndex={tabId === tab.id ? 0 : -1} onKeyDown={e => keys(e, index)} onClick={() => activate(tab)}>{workspaceLabel(tab.title)}{tab.dirty ? ' *' : ''}</button>
+      <button aria-label={'Close ' + workspaceLabel(tab.title)} onClick={() => close(tab.id, 'one')}><X size={12}/></button>
     </div>)}</div>
     {menu && <div className="tab-menu" ref={menuRef} style={{ left: menu.x, top: menu.y }} onKeyDown={e => {
       if (e.key === 'Escape') { setMenu(undefined); document.querySelector<HTMLButtonElement>('.tabs [aria-selected=true]')?.focus() }

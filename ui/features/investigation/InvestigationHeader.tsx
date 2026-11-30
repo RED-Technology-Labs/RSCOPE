@@ -1,10 +1,10 @@
-import { Braces, Globe2, Network, Waypoints } from 'lucide-react'
+import { Archive, Braces, Globe2, Network, Plus, Waypoints } from 'lucide-react'
 import { investigationEvidence } from '../../../modules/domain-investigation/evidence'
 import type { Event } from '../../../modules/core-types/model'
 import { inspect, useWorkspace } from '../../stores/workspace'
 import { go } from '../../services/workspace.service'
 
-export function InvestigationHeader({ events }: { events: Event[] }) {
+export function InvestigationHeader({ events, onNewInvestigation }: { events: Event[]; onNewInvestigation: () => void }) {
   const { domain, run, dns, addresses, response, indicators } = investigationEvidence(events)
   const { id, active, replay } = useWorkspace()
   const status = run?.status === 'started' ? active === id || replay !== null ? 'running' : 'interrupted' : run?.status ?? 'ready'
@@ -18,8 +18,11 @@ export function InvestigationHeader({ events }: { events: Event[] }) {
       {response && <span>Response headers {response.header_ms} ms</span>}
     </div></div></div>
     <div className="domain-tools">
+      <button className="icon-button" aria-label="Saved investigations" onClick={() => go('History')}><Archive size={17}/></button>
+      <button className="icon-button" aria-label="New investigation" disabled={!!active} onClick={onNewInvestigation}><Plus size={17}/></button>
+      <button className="icon-button" aria-label="Globe" disabled={!id} onClick={() => go('Globe', id)}><Globe2 size={17}/></button>
       <button className="icon-button" aria-label="3D Timeline" disabled={!id} onClick={() => go('3D Timeline', id)}><Waypoints size={17}/></button>
-      <button className="icon-button" aria-label="Infrastructure" disabled={!id} onClick={() => go('Infrastructure', id)}><Network size={17}/></button>
+      <button className="icon-button" aria-label="Investigation topology" disabled={!id} onClick={() => go('Infrastructure', id)}><Network size={17}/></button>
       <button className="icon-button" aria-label="View JSON" disabled={!id} onClick={() => go('JSON', id)}><Braces size={17}/></button>
     </div>
   </header>

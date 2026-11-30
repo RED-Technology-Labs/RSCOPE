@@ -313,3 +313,31 @@ kbd { color: var(--text-secondary); font-size: 10px; border: 1px solid var(--bor
 .brand-wordmark b { font-size:15px; letter-spacing:.035em; }
 .brand-wordmark small { margin-top:3px; white-space:nowrap; color:var(--text-secondary); font-size:9px; }
 @media(prefers-reduced-motion:reduce) { .brand-wordmark { transition:none; } }
+
+/* Product groups and contextual investigation controls */
+.shell.expanded:has(.product-rail) { --rail-expanded:244px; }
+.rail .product-group { display:grid; padding:4px 0; }
+.rail .product-group+.product-group { border-top:1px solid var(--border-subtle); }
+.product-group h2 { color:var(--text-secondary); font-size:10px; font-weight:600; margin:4px 8px 3px 12px; white-space:nowrap; overflow:hidden; }
+.shell:not(.expanded) .product-group h2 { display:none; }
+.product-rail nav .rail-label { display:flex; align-items:flex-start; flex-direction:column; min-width:0; line-height:1.12; padding:4px 4px 4px 0; gap:3px; }
+.product-rail nav button { min-height:31px; }
+.shell:not(.expanded) .product-rail nav .rail-label { display:none; }
+.coming-soon-badge { display:inline-block; align-self:flex-start; background:var(--surface-2); border:1px solid var(--border-subtle); border-radius:3px; padding:1px 4px; color:var(--text-secondary); font:600 8px/1.1 "Segoe UI",system-ui,sans-serif; letter-spacing:.04em; white-space:nowrap; }
+.product-rail nav .coming-soon-badge { align-self:flex-start; color:var(--text-secondary); font-size:8px; }
+.coming-soon-dialog { position:fixed; inset:0; margin:auto; width:min(440px,calc(100vw - 32px)); max-height:calc(100vh - 32px); padding:17px; color:var(--text-primary); background:var(--surface-1); border:1px solid var(--border-default); border-radius:var(--radius-panel); box-shadow:var(--shadow-panel); }
+.coming-soon-dialog::backdrop { background:rgb(0 0 0 / .5); }
+.coming-soon-heading { display:flex; align-items:center; gap:8px; }
+.coming-soon-heading .icon-button { margin-inline-start:auto; }
+.coming-soon-dialog h2 { font-weight:600; margin-top:11px; }
+.coming-soon-dialog ul { padding-inline-start:18px; list-style:disc; color:var(--text-secondary); }
+.investigation { grid-template-rows:auto auto minmax(0,1fr); }
+.domain-view-nav { grid-column:1 / -1; display:flex; gap:4px; min-width:0; padding:3px 7px; flex-wrap:wrap; align-items:center; background:var(--surface-1); border-bottom:1px solid var(--border-subtle); }
+.domain-view-nav button { padding:4px 7px; border-radius:var(--radius-control); color:var(--text-secondary); white-space:nowrap; }
+.domain-view-nav button[aria-pressed=true] { color:var(--text-primary); background:var(--surface-3); }
+.domain-overview-summary { margin-block:5px; font-size:11px; color:var(--text-secondary); }
+.domain-overview-summary div { display:flex; justify-content:space-between; gap:5px; }
+.domain-overview-summary dd { color:var(--text-primary); text-align:right; font-variant-numeric:tabular-nums; }
+.domain-evidence h2 { font-weight:600; }
+.domain-evidence .relationships button svg { float:right; }
+.domain-evidence-empty { margin-top:8px; }

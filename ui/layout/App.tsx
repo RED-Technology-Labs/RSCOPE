@@ -1,4 +1,5 @@
-import radarMark from '../../assets/icons/rscope-metal.svg'
+import { ProductSidebar } from '../components/ProductSidebar'
+import { investigationViews } from '../app/product-navigation'
 import { TimelineWorkspace } from '../features/timeline/TimelineWorkspace'
 import { ToolbarHint } from './ToolbarHint'
 import { JsonExplorer } from '../features/explorer/JsonExplorer'
@@ -8,11 +9,7 @@ import { investigationEvidence } from '../../modules/domain-investigation/eviden
 import { stored } from '../services/workspace.service'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
-import {
-  Archive, ArrowUpRight, ChevronDown, ChevronLeft, ChevronRight, FileJson, Globe2, List, Network,
-  PanelBottom, PanelRight, Plus, Radar, Search, Settings2, Square, Waypoints, X,
-  type LucideIcon,
-} from 'lucide-react'
+import { ArrowUpRight, ChevronDown, List, PanelBottom, PanelRight, Plus, Search, Settings2, Square, X } from 'lucide-react'
 import { useEffect, useState, type ComponentType } from 'react'
 import { Scene } from '../scene3d/Scene'
 import { locationPoint } from '../../modules/globe-engine/location'
@@ -28,16 +25,16 @@ import { inspect, update, useWorkspace } from '../stores/workspace'
 
 type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string; recent: string[]; lastRunId: string }
 const defaults: Preferences = { geo: true, expanded: true, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id, recent: [], lastRunId: '' }
-type ContentProps = { prefs: Preferences; change: (next: Partial<Preferences>) => void }
-type Module = { title: string; icon: LucideIcon; workspace?: ComponentType<ContentProps>; inspector?: ComponentType; activity?: ComponentType }
+type ContentProps = { prefs: Preferences; change: (next: Partial<Preferences>) => void; onNewInvestigation: () => void }
+type Module = { title: string; workspace: ComponentType<ContentProps>; inspector?: ComponentType; activity?: ComponentType }
 const moduleRegistry: Module[] = [
-  { title: 'Investigation', icon: Radar, workspace: Investigation, inspector: Inspector, activity: ActivityPanel },
-  { title: 'Globe', icon: Globe2, workspace: Scene, inspector: Inspector, activity: ActivityPanel },
-  { title: 'Infrastructure', icon: Network, workspace: Infrastructure, inspector: Inspector, activity: ActivityPanel },
-  { title: '3D Timeline', icon: Waypoints, workspace: TimelineWorkspace, inspector: Inspector, activity: ActivityPanel },
-  { title: 'History', icon: Archive, workspace: History, inspector: Inspector, activity: ActivityPanel },
-  { title: 'Settings', icon: Settings2, workspace: Settings },
-  { title: 'JSON', icon: FileJson, workspace: JsonExplorer, inspector: Inspector },
+  { title: 'Investigation', workspace: Investigation, inspector: Inspector, activity: ActivityPanel },
+  { title: 'Globe', workspace: Scene, inspector: Inspector, activity: ActivityPanel },
+  { title: 'Infrastructure', workspace: Infrastructure, inspector: Inspector, activity: ActivityPanel },
+  { title: '3D Timeline', workspace: TimelineWorkspace, inspector: Inspector, activity: ActivityPanel },
+  { title: 'History', workspace: History, inspector: Inspector, activity: ActivityPanel },
+  { title: 'Settings', workspace: Settings },
+  { title: 'JSON', workspace: JsonExplorer, inspector: Inspector },
 ]
 function Settings({ prefs, change }: ContentProps) {
   return <section className="page"><h1>Settings</h1><label className="setting"><input type="checkbox" checked={prefs.geo} onChange={e => change({ geo: e.target.checked })}/> Look up approximate public-IP location at startup</label><p>Uses ipwho.is. The lookup does not ask for device location.</p></section>
@@ -153,23 +150,18 @@ export function App() {
     <CommandPalette open={palette} initialQuery={paletteQuery} close={() => setPalette(false)} workspaces={moduleRegistry.map(m => m.title)} runs={runs}
       ready={ready && !active} recent={prefs.recent} addresses={evidence.addresses.map(a => a.ip)}
       asns={evidence.addresses.flatMap(a => a.hosting?.routing?.response?.data?.asns ?? []).map(asn => 'AS' + asn)}
-      investigate={value => void submit(value)} openRun={run => void openRun(run)} go={title => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}
+      investigate={value => void submit(value)} openRun={run => void openRun(run)} go={title => go(title, investigationViews.includes(title) ? useWorkspace.getState().id || undefined : undefined)}
       inspect={(type, value) => {
         const match = evidence.addresses.filter(a => type === 'IP' ? a.ip === value : (a.hosting?.routing?.response?.data?.asns ?? []).some((asn: unknown) => 'AS' + asn === value))
         if (!Details) go('Investigation')
         inspect({ title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } })
       }}/>
-    <aside className="rail"><button className="brand-mark" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}><img className="brand-icon" src={radarMark} alt=""/><span className="brand-wordmark" aria-hidden="true"><b>R-Scope</b><small>Domain Intelligence</small></span></button>
-      <nav aria-label="Modules"> {moduleRegistry.filter(m => m.title !== 'JSON').map(({ title, icon: Icon }) => <button key={title} aria-label={title} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}>
-        <Icon size={18}/><span className="rail-label" aria-hidden="true">{title}</span>
-      </button>)}</nav>
-      <button className="rail-toggle" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}>{prefs.expanded ? <ChevronLeft/> : <ChevronRight/>}</button>
-    </aside>
+    <ProductSidebar expanded={prefs.expanded} workspace={module} toggle={() => change({ expanded: !prefs.expanded })} open={go}/>
     <div className="surface">
       <header className="toolbar">
         <div className="workspace-tools"><WorkspaceTabs/><button className="icon-button" aria-label="Open workspace" onClick={() => { setPaletteQuery(''); setPalette(true) }}><Plus size={16}/></button></div>
         <form onSubmit={event => { event.preventDefault(); search() }}>
-          <Search size={17}/><input aria-label="Public domain" value={input} placeholder="Enter a domain, IP, ASN, or command" onChange={e => setInput(e.target.value)} required/>
+          <Search size={17}/><input id="domain-search-input" aria-label="Public domain" value={input} placeholder="Enter a domain, IP, ASN, or command" onChange={e => setInput(e.target.value)} required/>
           <button type="button" className="shortcut-key" aria-label="Global search" onClick={() => { setPaletteQuery(''); setPalette(true) }}><kbd>Ctrl + K</kbd></button>
           <button className="icon-button" aria-label="Investigate" disabled={!ready || !!active}><ArrowUpRight size={16}/></button>
         </form>
@@ -183,7 +175,11 @@ export function App() {
       </header>
       {error && <div className="error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={14}/></button></div>}
       <div className="body">
-        <main><div className="module-content" id="workspace-panel" role="tabpanel" key={tabId}>{Workspace ? <Workspace prefs={prefs} change={change}/> : <section className="page"><h1>{module}</h1><p>This module is planned.</p></section>}</div>
+        <main><div className="module-content" id="workspace-panel" role="tabpanel" key={tabId}><Workspace prefs={prefs} change={change} onNewInvestigation={() => {
+          const input = document.getElementById('domain-search-input') as HTMLInputElement | null
+          input?.focus()
+          input?.select()
+        }}/></div>
         {prefs.bottom && Bottom && <section className="bottom" style={{ height: prefs.height }}>
           <div className="resize" role="separator" aria-label="Resize activity panel" aria-orientation="horizontal" tabIndex={0} onKeyDown={e => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); change({ height: Math.min(400, Math.max(100, prefs.height + (e.key === 'ArrowUp' ? 12 : -12))) }) }

@@ -1,3 +1,4 @@
+import { useEvidenceRun } from '../features/investigation/useEvidenceRun'
 import { Globe2, Pause, Play, Crosshair, RotateCcw } from 'lucide-react'
 import { useMemo, useState } from 'react'
 import { Globe } from './Globe'
@@ -6,18 +7,20 @@ import { investigationEvidence } from '../../modules/domain-investigation/eviden
 import type { Point } from '../../modules/core-types/model'
 import { inspect, useWorkspace } from '../stores/workspace'
 export function Scene() {
-  const { local, events, replay, cameraReset } = useWorkspace()
+  const { local, replay, cameraReset } = useWorkspace()
+  const { events, isCurrent } = useEvidenceRun()
+  const cursor = isCurrent ? replay : null
   const [paused, setPaused] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   const [reset, setReset] = useState(0)
   const [focus, setFocus] = useState(0)
   const [selectedId, setSelectedId] = useState('')
   const points = useMemo(() => {
-    const { addresses } = investigationEvidence(replay === null ? events : events.slice(0, replay))
+    const { addresses } = investigationEvidence(cursor === null ? events : events.slice(0, cursor))
     return [...(local ? [local] : []), ...addresses.flatMap(address => {
       const point = locationPoint(address.ip, address.hosting?.geo)
       return point ? [{ ...point, data: address }] : []
     })] as Point[]
-  }, [local, events, replay])
+  }, [local, events, cursor])
   const selected = points.find(p => p.id === selectedId)
   return <section className="scene">
     <div className="scene-title"><Globe2 size={16}/><span>Infrastructure globe</span></div>
@@ -27,7 +30,7 @@ export function Scene() {
       <button aria-label="Reset camera" onClick={() => setReset(reset + 1)}><RotateCcw/></button>
     </div>
     <Globe points={points} selected={selected} onSelect={p => { setSelectedId(p.id); inspect({ title: p.title, data: p.data }) }} paused={paused} reset={reset + cameraReset} focus={focus}/>
-    <div className="scene-foot"><span><i className={local ? 'ok' : ''}/>{local ? 'Approximate public location' : 'Public location unavailable'}</span><span>{points.some(p => !p.local) ? 'GeoIP relationships · approximate' : 'Drag to orbit · Scroll to zoom · Right-drag to pan'}</span></div>
+    <div className="scene-foot"><span><i className={local ? 'ok' : ''}/>{local ? 'Approximate public location' : 'Public location unavailable'}</span><span>{points.some(p => !p.local) ? 'GeoIP relationships (approximate)' : 'Drag to orbit | Scroll to zoom | Right-drag to pan'}</span></div>
   </section>
 }
 
