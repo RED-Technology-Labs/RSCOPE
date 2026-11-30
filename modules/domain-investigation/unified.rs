@@ -69,7 +69,7 @@ pub struct Fragment {
 
 impl Fragment {
     fn entity(&mut self, kind: &str, key: &str, attributes: Value) -> String {
-        let id = format!("{kind}:{key}");
+        let id = format!("{}:{key}", if kind == "subdomain" { "domain" } else { kind });
         self.entities.entry(id.clone()).or_insert_with(|| Entity {
             id: id.clone(),
             kind: kind.into(),
@@ -99,21 +99,32 @@ impl Fragment {
     }
 
     fn merge(&mut self, fragment: Self) {
-        self.entities.extend(fragment.entities);
-        self.observations.extend(fragment.observations);
+        fn canonical(id: &str) -> String {
+            id.strip_prefix("subdomain:").map_or_else(|| id.into(), |name| format!("domain:{name}"))
+        }
+        for (_, mut entity) in fragment.entities {
+            entity.id = canonical(&entity.id);
+            let existing = self.entities.entry(entity.id.clone()).or_insert_with(|| Entity {
+                id: entity.id.clone(), kind: entity.kind.clone(), key: entity.key.clone(), attributes: json!({}),
+            });
+            if entity.kind == "subdomain" { existing.kind = entity.kind; }
+            if let (Some(target), Some(additions)) = (existing.attributes.as_object_mut(), entity.attributes.as_object_mut()) {
+                target.append(additions);
+            }
+        }
+        self.observations.extend(fragment.observations.into_iter().map(|mut observation| {
+            observation.entity_id = canonical(&observation.entity_id);
+            observation
+        }));
         self.evidence.extend(fragment.evidence);
         self.sources.extend(fragment.sources);
         self.errors.extend(fragment.errors);
-        for (id, edge) in fragment.relationships {
-            self.relationships
-                .entry(id)
-                .and_modify(|current| {
-                    current
-                        .observation_ids
-                        .extend(edge.observation_ids.iter().cloned());
-                    current.confidence = current.confidence.max(edge.confidence);
-                })
-                .or_insert(edge);
+        for edge in fragment.relationships.into_values() {
+            let from = canonical(&edge.from);
+            let to = canonical(&edge.to);
+            for observation in edge.observation_ids {
+                self.connect(&edge.kind, &from, &to, &observation, edge.confidence);
+            }
         }
     }
 }
@@ -135,6 +146,17 @@ fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 impl Projection<'_> {
+    fn is_subdomain(&self, name: &str) -> bool {
+        self.target.strip_prefix("domain:").is_some_and(|root| name.strip_suffix(root).is_some_and(|prefix| prefix.ends_with('.')))
+    }
+    fn named_entity(&mut self, name: &str) -> String {
+        let kind = if self.is_subdomain(name) {
+            "subdomain"
+        } else {
+            "domain"
+        };
+        self.fragment.entity(kind, name, json!({}))
+    }
     fn internet(&mut self, root: &str, data: &Value) {
         match self.collector {
             "Registration" if data["record"].is_object() => {
@@ -367,7 +389,7 @@ impl Projection<'_> {
         let Some(name) = text(answer, "name").and_then(|value| super::domain(value).ok()) else {
             return;
         };
-        let owner = self.fragment.entity("domain", &name, json!({}));
+        let owner = self.named_entity(&name);
         let observation = self.record(
             evidence,
             &owner,
@@ -406,7 +428,7 @@ impl Projection<'_> {
                         5 => "aliases",
                         _ => "mail_exchange",
                     };
-                    (relation, self.fragment.entity("domain", &host, json!({})))
+                    (relation, self.named_entity(&host))
                 })
             }
             _ => None,
@@ -494,6 +516,16 @@ impl Projection<'_> {
             if certificate["verification"] == "verified" {
                 self.fragment
                     .connect("presents_certificate", &website, &cert, &observation, 1.0);
+                let mut names = std::collections::BTreeSet::new();
+                for candidate in array(&certificate["dns_names"]).filter_map(Value::as_str) {
+                    let Ok(name) = super::domain(candidate) else { continue };
+                    if self.is_subdomain(&name) && names.insert(name.clone()) {
+                        let id = self.named_entity(&name);
+                        let signal = self.record(&evidence, &id, "tls.san_name", json!({"name":name}),
+                            "measured", "verified");
+                        self.fragment.connect("listed_on_certificate", &id, &cert, &signal, 1.0);
+                    }
+                }
             }
         } else if certificate.is_object() {
             self.record(

@@ -246,12 +246,13 @@ fn outcome(result: Result<Value>) -> Value {
     result.unwrap_or_else(|message| json!({"message":message}))
 }
 
-async fn hosting(client: &Client, addresses: &[IpAddr]) -> Result<Value> {
+async fn hosting(client: &Client, addresses: &[IpAddr], dataset: Option<&crate::geo_dataset::Dataset>) -> Result<Value> {
     let v4 = Arc::new(OnceCell::new());
     let v6 = Arc::new(OnceCell::new());
     let mut tasks = tokio::task::JoinSet::new();
     for &ip in addresses {
         let client = client.clone();
+        let local_location = dataset.and_then(|dataset| dataset.lookup(ip));
         let cache = if ip.is_ipv4() { v4.clone() } else { v6.clone() };
         tasks.spawn(async move {
             let address = ip.to_string();
@@ -264,7 +265,10 @@ async fn hosting(client: &Client, addresses: &[IpAddr]) -> Result<Value> {
                     .ok_or("No supported registry covers this address.")?;
                 get(&client, url.as_str(), &[]).await.map(|record| json!({"source":url.as_str(),"record":record}))
             };
-            let (location, reverse, routing, allocation) = tokio::join!(geo(&client,&address),
+            let location = async {
+                match local_location { Some(location) => Ok(location), None => geo(&client,&address).await }
+            };
+            let (location, reverse, routing, allocation) = tokio::join!(location,
                 dns(&client,RESOLVERS[0],&reverse,"PTR"),
                 get(&client,"https://stat.ripe.net/data/network-info/data.json",&query), allocation);
             json!({"ip":address,"geo":outcome(location),"reverse":outcome(reverse),"routing":{"source":"RIPEstat","response":outcome(routing)},"allocation":outcome(allocation)})
@@ -319,11 +323,15 @@ fn certificate(der: &[u8]) -> Option<Value> {
         .flat_map(|s| s.value.general_names.iter().map(ToString::to_string))
         .collect();
     let key = cert.public_key();
+    let dns_names: Vec<_> = cert.subject_alternative_name().ok().flatten().into_iter()
+        .flat_map(|extension| extension.value.general_names.iter())
+        .filter_map(|name| match name { GeneralName::DNSName(value) => Some(*value), _ => None })
+        .take(250).collect();
     Some(
         json!({"subject":cert.subject().to_string(),"issuer":cert.issuer().to_string(),
         "sha256":crate::unified::digest(der),"verification":"verified",
         "serial":cert.raw_serial_as_string(),"valid_from":cert.validity().not_before.to_rfc2822().ok(),
-        "valid_until":cert.validity().not_after.to_rfc2822().ok(),"san":san,
+        "valid_until":cert.validity().not_after.to_rfc2822().ok(),"san":san,"dns_names":dns_names,
         "validity":if cert.validity().is_valid() {"valid"} else if cert.validity().not_after.timestamp() < chrono::Utc::now().timestamp() {"expired"} else {"not_yet_valid"},
         "key_algorithm_oid":key.algorithm.algorithm.to_id_string(),
         "key_bits":key.parsed().ok().map(|k| k.key_size()),
@@ -548,8 +556,12 @@ async fn web(name: &str, addresses: &[IpAddr]) -> Result<Value> {
 #[derive(Default)]
 pub struct RunSources {
     addresses: OnceCell<Result<Vec<IpAddr>>>,
+    dataset: Option<crate::geo_dataset::Dataset>,
 }
 impl RunSources {
+    pub fn with_geo_dataset(dataset: Option<crate::geo_dataset::Dataset>) -> Self {
+        Self { dataset, ..Self::default() }
+    }
     pub async fn collect(&self, stage: &str, client: &Client, name: &str) -> Result<Value> {
         match stage {
             "DNS" => {
@@ -587,7 +599,7 @@ impl RunSources {
                     .as_ref()
                     .map_err(Clone::clone)?;
                 if stage == "Hosting" {
-                    hosting(client, public).await
+                    hosting(client, public, self.dataset.as_ref()).await
                 } else {
                     web(name, public).await
                 }

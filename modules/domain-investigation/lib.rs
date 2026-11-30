@@ -1,4 +1,5 @@
 mod fingerprints;
+pub mod geo_dataset;
 mod intelligence;
 mod sources;
 pub mod unified;

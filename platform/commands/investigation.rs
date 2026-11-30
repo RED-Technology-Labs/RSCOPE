@@ -83,12 +83,16 @@ pub fn start(input: &str, id: &str, app: AppHandle, local: &Local) -> Result<()>
         domain: name.clone(),
     };
     let input = input.trim().to_owned();
+    let path = local.path.clone();
     tauri::async_runtime::spawn(async move {
         let result = async {
             run.emit("Investigation","started",json!({"domain":name,"input":input}))?;
             let mut tasks = JoinSet::new();
             let mut pending = HashMap::new();
-            let run_sources = Arc::new(sources::RunSources::default());
+            let dataset = tauri::async_runtime::spawn_blocking(move || storage::geo_dataset(&path).ok().flatten()
+                .and_then(|(document, sha256)| sources::geo_dataset::Dataset::load(&document, &sha256).ok()))
+                .await.ok().flatten();
+            let run_sources = Arc::new(sources::RunSources::with_geo_dataset(dataset));
             for &stage in sources::STAGES {
                 run.emit(stage,"started",Value::Null)?;
                 let (client, name, run_sources) = (client.clone(), name.clone(), run_sources.clone());
