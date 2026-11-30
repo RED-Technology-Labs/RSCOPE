@@ -14,10 +14,6 @@ R-SCOPE is a local-first desktop application for evidence-based domain investiga
 
 This is the first public alpha, intended for evaluation. The application and data interfaces are under active development. Treat results as research evidence with source, time and coverage limitations.
 
-## Screenshots
-
-The screenshots show the Windows application and recorded evidence from a public `example.com` investigation.
-
 [![R-SCOPE 3D topology with DNS resolvers, IPv4 and IPv6 relationships, TLS certificate evidence, and the collector event log](docs/screenshots/release-overview.png)](docs/screenshots/release-overview.png)
 
 | Explore | Inspect | Revisit |
