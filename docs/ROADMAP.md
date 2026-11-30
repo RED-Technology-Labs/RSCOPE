@@ -4,6 +4,8 @@
 
 Phase 0 defines the [unified architecture](UNIFIED_INTELLIGENCE_ARCHITECTURE.md), [contract](../schemas/investigation.schema.json) and [audit](audits/PHASE_0_ARCHITECTURE_AUDIT.md). Batch 1 implemented the first migration slice and introduced SQLite revision 2. [Batch 1 audit](audits/BATCH_1_IMPLEMENTATION.md)
 
+The expansion adds CT normalization, public IP allocations, a bounded rule set for web headers, and a contextual 2D snapshot graph. [Expansion coverage](audits/INTELLIGENCE_EXPANSION_FINAL_REPORT.md)
+
 | Order | Work and dependencies | Complexity and acceptance |
 | --- | --- | --- |
 | 1 | Completed. Project DNS and Web evidence into typed fragments beside the legacy feed. Include peer TLS and existing resource-backed technology indicators. | Medium. Old runs open through the legacy path and fixed fixtures match both projections. |

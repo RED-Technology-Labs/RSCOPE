@@ -1,4 +1,4 @@
-﻿use serde::{Deserialize, Serialize};
+use serde::{Deserialize, Serialize};
 use serde_json::{json, Value};
 use std::{collections::BTreeMap, net::IpAddr};
 use url::Url;
@@ -69,7 +69,7 @@ pub struct Fragment {
 
 impl Fragment {
     fn entity(&mut self, kind: &str, key: &str, attributes: Value) -> String {
-        let id = format!("{kind}:{key}");
+        let id = format!("{}:{key}", if kind == "subdomain" { "domain" } else { kind });
         self.entities.entry(id.clone()).or_insert_with(|| Entity {
             id: id.clone(),
             kind: kind.into(),
@@ -99,21 +99,32 @@ impl Fragment {
     }
 
     fn merge(&mut self, fragment: Self) {
-        self.entities.extend(fragment.entities);
-        self.observations.extend(fragment.observations);
+        fn canonical(id: &str) -> String {
+            id.strip_prefix("subdomain:").map_or_else(|| id.into(), |name| format!("domain:{name}"))
+        }
+        for (_, mut entity) in fragment.entities {
+            entity.id = canonical(&entity.id);
+            let existing = self.entities.entry(entity.id.clone()).or_insert_with(|| Entity {
+                id: entity.id.clone(), kind: entity.kind.clone(), key: entity.key.clone(), attributes: json!({}),
+            });
+            if entity.kind == "subdomain" { existing.kind = entity.kind; }
+            if let (Some(target), Some(additions)) = (existing.attributes.as_object_mut(), entity.attributes.as_object_mut()) {
+                target.append(additions);
+            }
+        }
+        self.observations.extend(fragment.observations.into_iter().map(|mut observation| {
+            observation.entity_id = canonical(&observation.entity_id);
+            observation
+        }));
         self.evidence.extend(fragment.evidence);
         self.sources.extend(fragment.sources);
         self.errors.extend(fragment.errors);
-        for (id, edge) in fragment.relationships {
-            self.relationships
-                .entry(id)
-                .and_modify(|current| {
-                    current
-                        .observation_ids
-                        .extend(edge.observation_ids.iter().cloned());
-                    current.confidence = current.confidence.max(edge.confidence);
-                })
-                .or_insert(edge);
+        for edge in fragment.relationships.into_values() {
+            let from = canonical(&edge.from);
+            let to = canonical(&edge.to);
+            for observation in edge.observation_ids {
+                self.connect(&edge.kind, &from, &to, &observation, edge.confidence);
+            }
         }
     }
 }
@@ -135,6 +146,138 @@ fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 impl Projection<'_> {
+    fn is_subdomain(&self, name: &str) -> bool {
+        self.target.strip_prefix("domain:").is_some_and(|root| name.strip_suffix(root).is_some_and(|prefix| prefix.ends_with('.')))
+    }
+    fn named_entity(&mut self, name: &str) -> String {
+        let kind = if self.is_subdomain(name) {
+            "subdomain"
+        } else {
+            "domain"
+        };
+        self.fragment.entity(kind, name, json!({}))
+    }
+    fn internet(&mut self, root: &str, data: &Value) {
+        match self.collector {
+            "Registration" if data["record"].is_object() => {
+                let Some(name) =
+                    text(data, "queried_domain").and_then(|name| super::domain(name).ok())
+                else {
+                    return;
+                };
+                let source = self.source(text(data, "source").unwrap_or("RDAP"), false);
+                let id = self.fragment.entity("domain", &name, json!({}));
+                let evidence = self.evidence(&source, "/record", &data["record"]);
+                self.record(
+                    &evidence,
+                    &id,
+                    "rdap.domain",
+                    json!({"queried_domain":name,"status":data["record"]["status"]}),
+                    "observed",
+                    "verified",
+                );
+            }
+            "Certificates" => {
+                let Some(names) = data["names"].as_object() else {
+                    return;
+                };
+                let source = self.source("crt.sh", false);
+                let suffix = format!(".{root}");
+                for (key, row) in names {
+                    let Ok(name) = super::domain(key) else {
+                        continue;
+                    };
+                    if !name.ends_with(&suffix) {
+                        continue;
+                    }
+                    let id = self.fragment.entity("subdomain", &name, json!({}));
+                    let evidence = self.evidence(&source, &format!("/names/{key}"), row);
+                    let obs = self.record(
+                        &evidence,
+                        &id,
+                        "ct.name",
+                        row.clone(),
+                        "observed",
+                        "unverified",
+                    );
+                    if let Some(observation) = self.fragment.observations.last_mut() {
+                        observation.provenance = "historical".into();
+                    }
+                    self.fragment
+                        .connect("certificate_name_under", &id, &self.target, &obs, 0.0);
+                }
+            }
+            "Hosting" => {
+                for (index, row) in array(&data["records"]).enumerate() {
+                    let Some(ip) = text(row, "ip").and_then(|ip| ip.parse::<IpAddr>().ok()) else {
+                        continue;
+                    };
+                    let id = self.fragment.entity(
+                        "ip",
+                        &ip.to_string(),
+                        json!({"family":if ip.is_ipv4() {4} else {6}}),
+                    );
+                    for (field, name, kind, classification) in [
+                        ("reverse", "Google Public DNS", "dns.reverse", "observed"),
+                        ("geo", "ipwho.is", "geoip.estimate", "estimated"),
+                        ("routing", "RIPEstat", "bgp.origin", "observed"),
+                        (
+                            "allocation",
+                            "RDAP IP registry",
+                            "rdap.allocation",
+                            "observed",
+                        ),
+                    ] {
+                        let value = &row[field];
+                        if !value.is_object() {
+                            continue;
+                        }
+                        let source = self.source(text(value, "source").unwrap_or(name), false);
+                        if let Some(message) =
+                            text(value, "message").or_else(|| text(&value["response"], "message"))
+                        {
+                            self.error(Some(&source), "source_unavailable", message);
+                            continue;
+                        }
+                        let evidence =
+                            self.evidence(&source, &format!("/records/{index}/{field}"), value);
+                        let obs = self.record(
+                            &evidence,
+                            &id,
+                            kind,
+                            value.clone(),
+                            classification,
+                            if field == "geo" {
+                                "unverified"
+                            } else {
+                                "verified"
+                            },
+                        );
+                        if let Some(prefix) = text(&value["response"]["data"], "prefix")
+                            .and_then(|prefix| prefix.parse::<ipnet::IpNet>().ok())
+                            .filter(|prefix| prefix.contains(&ip))
+                        {
+                            let network = self.fragment.entity(
+                                "network",
+                                &prefix.trunc().to_string(),
+                                json!({}),
+                            );
+                            self.fragment
+                                .connect("reported_in_prefix", &id, &network, &obs, 1.0);
+                        }
+                        for asn in
+                            array(&value["response"]["data"]["asns"]).filter_map(Value::as_u64)
+                        {
+                            let asn = self.fragment.entity("asn", &format!("AS{asn}"), json!({}));
+                            self.fragment
+                                .connect("reported_origin_asn", &id, &asn, &obs, 1.0);
+                        }
+                    }
+                }
+            }
+            _ => {}
+        }
+    }
     fn source(&mut self, name: &str, native: bool) -> String {
         let id = format!("{}:{name}", if native { "native" } else { "public" });
         self.fragment.sources.entry(id.clone()).or_insert_with(|| json!({
@@ -246,7 +389,7 @@ impl Projection<'_> {
         let Some(name) = text(answer, "name").and_then(|value| super::domain(value).ok()) else {
             return;
         };
-        let owner = self.fragment.entity("domain", &name, json!({}));
+        let owner = self.named_entity(&name);
         let observation = self.record(
             evidence,
             &owner,
@@ -285,7 +428,7 @@ impl Projection<'_> {
                         5 => "aliases",
                         _ => "mail_exchange",
                     };
-                    (relation, self.fragment.entity("domain", &host, json!({})))
+                    (relation, self.named_entity(&host))
                 })
             }
             _ => None,
@@ -373,6 +516,16 @@ impl Projection<'_> {
             if certificate["verification"] == "verified" {
                 self.fragment
                     .connect("presents_certificate", &website, &cert, &observation, 1.0);
+                let mut names = std::collections::BTreeSet::new();
+                for candidate in array(&certificate["dns_names"]).filter_map(Value::as_str) {
+                    let Ok(name) = super::domain(candidate) else { continue };
+                    if self.is_subdomain(&name) && names.insert(name.clone()) {
+                        let id = self.named_entity(&name);
+                        let signal = self.record(&evidence, &id, "tls.san_name", json!({"name":name}),
+                            "measured", "verified");
+                        self.fragment.connect("listed_on_certificate", &id, &cert, &signal, 1.0);
+                    }
+                }
             }
         } else if certificate.is_object() {
             self.record(
@@ -384,11 +537,13 @@ impl Projection<'_> {
                 "unverified",
             );
         }
+        let advertised = crate::fingerprints::header_indicators(&row["headers"]);
         for indicator in array(&row["technology_indicators"]) {
             let inferred = match (text(indicator, "product"), text(indicator, "evidence")) {
                 (Some(product), Some(asset))
                     if array(&row["referenced_resources"])
-                        .any(|resource| resource["url"] == asset) =>
+                        .any(|resource| resource["url"] == asset)
+                        || advertised.contains(indicator) =>
                 {
                     Some(product)
                 }
@@ -424,7 +579,11 @@ pub fn project(
     at: &str,
     data: &Value,
 ) -> Option<Fragment> {
-    if !matches!(stage, "DNS" | "Web") || status == "started" {
+    if !matches!(
+        stage,
+        "DNS" | "Web" | "Hosting" | "Registration" | "Certificates"
+    ) || status == "started"
+    {
         return None;
     }
     let mut fragment = Fragment::default();
@@ -439,7 +598,7 @@ pub fn project(
     match stage {
         "DNS" => projection.dns(data),
         "Web" if data.get("method").is_some() => projection.web(data),
-        _ => {}
+        _ => projection.internet(domain, data),
     }
     if let Some(message) = text(data, "message") {
         projection.error(None, status, message);
@@ -586,7 +745,7 @@ pub fn snapshot(run: &Value, rows: impl IntoIterator<Item = (Value, Option<Fragm
         "sources":combined.sources.into_values().collect::<Vec<_>>(),
         "collector_results":collectors.into_values().collect::<Vec<_>>(),
         "events":events,"errors":combined.errors,"limitations":[
-            "Normalized evidence covers DNS and Web, including peer TLS and existing technology indicators.",
+            "Normalized evidence covers DNS, Web, registration, CT names and hosting observations.",
             "Raw evidence references point to the local legacy event feed.",
             "Historical TLS leaves without fingerprints remain endpoint observations."
         ],"timestamps":timestamps

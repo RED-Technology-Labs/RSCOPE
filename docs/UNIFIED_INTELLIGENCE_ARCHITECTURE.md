@@ -4,6 +4,8 @@ This document defines the Phase 0 proposal. Batch 1 implements the DNS and Web n
 
 The live adapter still owns the existing Tokio scheduler and publishes the legacy event only after SQLite commits both forms. The domain crate projects typed fragments without a Tauri dependency. A read-only IPC command builds the canonical snapshot off the UI thread. Existing workspaces retain their current evidence bindings while a typed frontend service makes the snapshot available for later consumers.
 
+The contextual 2D topology and JSON Explorer now consume this IPC snapshot. CT, allocation, registration and hosting reuse the same SQLite transaction independently of presentation.
+
 One domain submission produces one run ID, policy snapshot, append-only event feed and evidence graph. Use existing module boundaries first. Platform adapts IPC and window events. A runtime-independent orchestrator owns job state. Domain adapters return typed evidence. Storage commits evidence and events. React reads snapshots and paginated projections and owns selection, replay and display state.
 
 ## Lifecycle

@@ -4,6 +4,8 @@
 
 The [version 1.0 schema](../schemas/investigation.schema.json) defines the interchange contract. Batch 1 implements its referenced snapshot mode for existing DNS and Web collectors, including peer TLS and resource-based technology indicators. The original event format remains readable.
 
+The expansion projects CT names as historical observations, RDAP domain and address allocations as registry evidence, and approximate GeoIP as estimated. RIPEstat contributes observed prefix and origin relationships. The JSON Explorer can open the existing referenced snapshot format.
+
 | Record | Identity and semantics |
 | --- | --- |
 | Entity | Opaque ID and unique kind/key pair. Host keys use normalized A-labels, IP keys use canonical binary address identity, certificate keys use DER fingerprints, and service keys include address, transport and port. Keep labels and timestamps out of identity. |

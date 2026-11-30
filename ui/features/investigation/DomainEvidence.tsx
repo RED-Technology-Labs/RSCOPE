@@ -3,7 +3,7 @@ import { investigationEvidence } from '../../../modules/domain-investigation/evi
 import type { Event, Payload } from '../../../modules/core-types/model'
 import { inspect } from '../../stores/workspace'
 
-export const domainViews = ['Overview', 'DNS Records', 'IP & ASN', 'HTTP / HTTPS', 'TLS Certificates', 'Technology', 'Subdomains', 'Mail', 'Evidence'] as const
+export const domainViews = ['Overview', 'DNS Records', 'IP & ASN', 'Registration', 'HTTP / HTTPS', 'TLS Certificates', 'Technology', 'Subdomains', 'Mail', 'Evidence'] as const
 export type DomainView = typeof domainViews[number]
 type Section = Exclude<DomainView, 'Overview'>
 type Item = { title: string; caption?: string; data: Payload }
@@ -26,6 +26,8 @@ function buildView(view: Section, events: Event[]): { items: Item[]; note: strin
   switch (view) {
     case 'DNS Records':
       return { items: fromStage('DNS'), note: 'Inspect resolver results, record values, TTLs and query outcomes.' }
+    case 'Registration':
+      return { items: fromStage('Registration'), note: 'Registration evidence comes from the authoritative RDAP service and can contain redacted fields.' }
     case 'IP & ASN':
       return { items: addresses.map<Item>(address => {
         const asns = address.hosting?.routing?.response?.data?.asns
@@ -65,7 +67,7 @@ function buildView(view: Section, events: Event[]): { items: Item[]; note: strin
       const ct = terminal('Certificates')
       return { items: [...fromStage('Certificates', 'Certificate Transparency collection'),
         ...Object.entries(ct?.data?.names ?? {}).map(([name, observation]) => ({
-          title: name, caption: 'Certificate Transparency name',
+          title: name, caption: 'Certificate Transparency | historical observation',
           data: { ...(observation as Payload), source: ct?.data?.source ?? 'crt.sh', at: ct?.at, classification: 'observed' },
         })),
       ], note: 'Names come from Certificate Transparency when the source responds. Discovery is bounded.' }
