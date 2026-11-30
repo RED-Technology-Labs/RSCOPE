@@ -1,5 +1,8 @@
-use super::{err, json, Client, Duration, Instant, Result, Value};
+use super::{err, Result};
+use reqwest::Client;
 use reqwest::Url;
+use serde_json::{json, Value};
+use std::time::{Duration, Instant};
 use std::{
     net::{IpAddr, SocketAddr},
     sync::LazyLock,
