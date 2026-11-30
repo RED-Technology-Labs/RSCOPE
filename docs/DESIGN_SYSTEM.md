@@ -31,3 +31,6 @@ The canonical values live in [theme.css](../ui/styles/theme.css).
   --globe-highlight: #B3B6B7;
 }
 ```
+
+
+The current layout draws from the supplied chat reference. RSCOPE uses a compact icon rail, one top row for tabs and search, outlined graphite panels, a globe-centered viewport and evidence-backed activity cards. SVG icons use restrained 15?18 px sizes. Theme variables also define panel spacing, radii, shadows, sidebar motion and graphite scrollbar colors. The individually named reference image is absent from the repository.

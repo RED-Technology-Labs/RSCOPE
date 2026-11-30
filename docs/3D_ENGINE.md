@@ -7,3 +7,6 @@ Detailed land and country boundaries use the 1:50m Natural Earth topology distri
 The globe uses a 4K land mask, mipmaps, anisotropic filtering, antialiasing and metallic shading with shallow coastal relief. The vector border layer appears at medium range. Country labels use capital positions as anchors. Close zoom shows cities. Screen-space collision checks, hemisphere culling and a visible label cap keep the viewport legible.
 
 The isometric scene uses a stable orthographic camera, projected labels and contact shadows. It presents observed domain, resolver, address and HTTP nodes. A dashed edge marks indicative header-only proxy evidence. A graph limits visible addresses to 18 to keep the scene legible. The header retains the complete observed address list.
+
+
+The dedicated 3D Timeline uses orthographic orbit controls and an event-time axis. Collector branches use separate lanes. Platforms grow into view as the playhead reaches their start events, and particles trace active intervals. Stage selection exposes original timestamps, evidence and measured duration. Scrub and replay operate on recorded time. Reduced-motion mode suppresses appearance and particle animations.

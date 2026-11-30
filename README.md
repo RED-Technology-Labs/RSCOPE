@@ -8,14 +8,16 @@ RSCOPE is a local-first Windows desktop workspace for public domain investigatio
 
 ![Isometric topology from an example.com investigation](docs/design/screenshots/infrastructure.png)
 
-The approved interface and globe and the two baseline screenshots were reviewed from the supplied chat attachment. The separately named reference PNGs are absent from the repository. Set `RSCOPE_SCREENSHOT_DIR` to an existing folder before running the Windows smoke test to capture the current globe and logical infrastructure workspace.
+![3D Timeline from the same public investigation](docs/design/screenshots/timeline.png)
+
+The approved interface and globe and the two baseline screenshots were reviewed from the supplied chat attachment. The separately named reference PNGs are absent from the repository. Set `RSCOPE_SCREENSHOT_DIR` to an existing folder before running the Windows smoke test to capture the current globe, logical infrastructure and 3D timeline.
 
 ## Workspace features
 
 - Use Ctrl+K for domain queries, local IP and ASN evidence, saved runs and workspace commands.
 - Open the tab context menu with right-click or Shift+F10. Use arrow keys, Home and End to switch tabs.
 - The domain header lists distinct IPv4 and IPv6 observations, measured response-header timing and indicative proxy or CDN headers. Select an address to inspect its supporting evidence.
-- Open Infrastructure or View JSON from a live or saved domain run. The isometric view shows logical evidence and supports selection, pan, zoom and focus. The JSON explorer supports tree search, raw and formatted views, clipboard and JSON export.
+- Open Infrastructure, 3D Timeline or View JSON from a live or saved domain run. The timeline supports replay, speed, scrubbing and stage evidence. The isometric view shows logical evidence and supports selection, pan, zoom and focus. The JSON explorer supports tree search, raw and formatted views, clipboard and JSON export.
 - Zoom the globe for country borders and labels, then city labels. Geographic data ships with the app.
 
 ## Run on Windows
@@ -66,13 +68,13 @@ Current gaps include WHOIS fallback, third-party history, reputation feeds, acti
 
 ```powershell
 npm run build
-node --test scripts/evidence.test.mjs
+node --test scripts/evidence.test.mjs scripts/timeline.test.mjs
 cargo test --workspace
 npm run tauri -- build --debug --no-bundle
 node scripts/desktop-smoke.mjs
 ```
 
-The Windows smoke test starts the built desktop executable, checks the shell, search, tabs, globe and zoom levels, submits a real public investigation, checks JSON and topology, cancels a second run, and restarts to verify stored evidence and replay. It uses a temporary local database, WebView profile and localhost debugging port, leaving the normal app profile intact. DNS, RDAP and HTTPS assertions require reachable public sources.
+The Windows smoke test starts the built desktop executable, checks toolbar hints, sidebar motion, scrollbar idle, search, tabs, globe and zoom levels, submits a real public investigation, checks JSON, topology and 3D timeline, cancels a second run, and restarts to verify stored evidence and replay. It uses a temporary local database, WebView profile and localhost debugging port, leaving the normal app profile intact. DNS, RDAP and HTTPS assertions require reachable public sources.
 
 
 ## Project documentation

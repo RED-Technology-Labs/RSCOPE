@@ -1,8 +1,8 @@
-﻿# Roadmap
+# Roadmap
 
 ## Implemented
 
-Windows desktop, domain collection, DNS address evidence, local history and comparisons, interactive globe, keyboard and context-menu tabs, command palette, evidence-based isometric infrastructure, and JSON inspection.
+Windows desktop, domain collection, DNS address evidence, local history and comparisons, interactive globe, keyboard and context-menu tabs, command palette, evidence-based isometric infrastructure, 3D timeline playback, and JSON inspection.
 
 ## Partially implemented
 
