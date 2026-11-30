@@ -16,6 +16,8 @@ jobs:
     # Skip the release commit this workflow creates itself
     if: ${{ !startsWith(github.event.head_commit.message, 'chore(release)') }}
     runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.version.outputs.version }}
     steps:
       - uses: actions/checkout@v6
         with:
@@ -82,3 +84,47 @@ jobs:
             --title "R-SCOPE v$VERSION" \
             --generate-notes \
             --verify-tag
+
+  installers:
+    name: installers (${{ matrix.platform }})
+    needs: release
+    runs-on: ${{ matrix.runner }}
+    timeout-minutes: 45
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { platform: linux-x64, runner: ubuntu-22.04 }
+          - { platform: linux-arm64, runner: ubuntu-22.04-arm }
+          - { platform: macos-intel, runner: macos-15-intel }
+          - { platform: macos-apple-silicon, runner: macos-15 }
+          - { platform: windows-x64, runner: windows-2025 }
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: v${{ needs.release.outputs.version }}
+      - uses: actions/setup-node@v6
+        with:
+          node-version: '26'
+          cache: npm
+      - name: Install Linux build dependencies
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev libayatana-appindicator3-dev librsvg2-dev libxdo-dev patchelf squashfs-tools rpm libfuse2
+      - name: Install Rust
+        run: rustup default stable
+      - run: npm ci
+      - name: Build production installers
+        run: npm run tauri -- build -- --locked
+      - name: Attach installers to the release
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          TAG: v${{ needs.release.outputs.version }}
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          files=(target/release/bundle/deb/*.deb target/release/bundle/rpm/*.rpm target/release/bundle/appimage/*.AppImage target/release/bundle/dmg/*.dmg target/release/bundle/nsis/*-setup.exe)
+          test ${#files[@]} -gt 0
+          gh release upload "$TAG" "${files[@]}" --clobber --repo "$GITHUB_REPOSITORY"
