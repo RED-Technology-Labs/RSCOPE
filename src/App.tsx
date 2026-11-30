@@ -1,3 +1,6 @@
+import { CommandPalette } from './ui/CommandPalette'
+import { investigationEvidence } from './features/investigation/evidence'
+import { stored } from './app/workspace.service'
 import { invoke } from '@tauri-apps/api/core'
 import { listen } from '@tauri-apps/api/event'
 import {
@@ -19,8 +22,8 @@ import { go, loadHistory } from './app/workspace.service'
 import type { Event, Payload } from './model'
 import { update, useWorkspace } from './workspace'
 
-type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string }
-const defaults: Preferences = { geo: true, expanded: false, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id }
+type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string; recent: string[] }
+const defaults: Preferences = { geo: true, expanded: false, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id, recent: [] }
 type ContentProps = { prefs: Preferences; change: (next: Partial<Preferences>) => void }
 type Module = { title: string; icon: LucideIcon; workspace?: ComponentType<ContentProps>; inspector?: ComponentType; activity?: ComponentType }
 const moduleRegistry: Module[] = [
@@ -40,12 +43,14 @@ function Settings({ prefs, change }: ContentProps) {
 }
 
 export function App() {
-  const { module, tabs, tabId, active, events } = useWorkspace()
+  const { module, tabs, tabId, active, events, runs } = useWorkspace()
   const [prefs, setPrefs] = useState(defaults)
   const [loaded, setLoaded] = useState(false)
   const [ready, setReady] = useState(false)
   const [input, setInput] = useState('')
   const [error, setError] = useState('')
+  const [palette, setPalette] = useState(false)
+  const evidence = investigationEvidence(events)
   const current = moduleRegistry.find(entry => entry.title === module)!
   const Workspace = current.workspace
   const Details = current.inspector
@@ -87,13 +92,29 @@ export function App() {
     else update({ local: null })
     return () => { alive = false }
   }, [loaded, prefs.geo])
-  async function submit() {
+  useEffect(() => {
+    function shortcut(e: KeyboardEvent) {
+      if (e.ctrlKey && e.key.toLowerCase() === 'k') { e.preventDefault(); setPalette(open => !open) }
+    }
+    window.addEventListener('keydown', shortcut)
+    return () => window.removeEventListener('keydown', shortcut)
+  }, [])
+  async function openRun(run: import('./model').Run) {
+    try {
+      const events = await stored(run.id)
+      if (useWorkspace.getState().active) return
+      update({ id: run.id, events, replay: null, result: null })
+      go('Investigation')
+    } catch (error) { setError(String(error)) }
+  }
+  async function submit(value = input) {
     const id = crypto.randomUUID()
     const previous = useWorkspace.getState()
     update({ id, active: id, events: [], result: null, replay: null })
     setError('')
     try {
-      await invoke('investigate', { input, id })
+      await invoke('investigate', { input: value, id })
+      change({ recent: [value, ...prefs.recent.filter(item => item !== value)].slice(0, 5) })
       go('Investigation')
     } catch (e) {
       update({ id: previous.id, events: previous.events, result: previous.result, replay: previous.replay, active: '' })
@@ -102,6 +123,16 @@ export function App() {
   }
   const running = events.some(e => e.status === 'started') && active
   return <div className={'shell ' + (prefs.expanded ? 'expanded' : '')}>
+    <CommandPalette open={palette} close={() => setPalette(false)} workspaces={moduleRegistry.filter(m => m.workspace).map(m => m.title)} runs={runs}
+      ready={ready && !active} recent={prefs.recent} addresses={evidence.addresses.map(a => a.ip)}
+      asns={evidence.addresses.flatMap(a => a.hosting?.routing?.response?.data?.asns ?? []).map(asn => 'AS' + asn)}
+      investigate={value => void submit(value)} openRun={run => void openRun(run)} go={go}
+      inspect={(type, value) => {
+        const match = evidence.addresses.filter(a => type === 'IP' ? a.ip === value : (a.hosting?.routing?.response?.data?.asns ?? []).some((asn: unknown) => 'AS' + asn === value))
+        if (module === 'Settings') go('Investigation')
+        change({ inspector: true })
+        update({ result: { title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } } })
+      }}/>
     <aside className="rail"><button className="brand-mark" title="Toggle navigation" aria-label="Toggle navigation" onClick={() => change({ expanded: !prefs.expanded })}><Radar size={23}/>{prefs.expanded && <b>RSCOPE</b>}</button>
       <nav aria-label="Modules">{moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} title={title + (workspace ? '' : ' (planned)')} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title)}>
         <Icon size={17}/>{prefs.expanded && <span>{title}{!workspace && <small>Planned</small>}</span>}
@@ -112,7 +143,7 @@ export function App() {
       <header className="toolbar"><div className="identity"><strong>RSCOPE</strong><span>Workspace</span></div>
         <form onSubmit={e => { e.preventDefault(); if (ready && !active) void submit() }}><Search size={16}/><input aria-label="Public domain" value={input} placeholder="Enter a domain, e.g. example.com" onChange={e => setInput(e.target.value)} required/><button disabled={!ready || !!active}>Investigate <ArrowUpRight size={13}/></button></form>
         {active && <button onClick={() => { void invoke('cancel', { id: active }).catch(e => setError(String(e))) }}>Cancel</button>}
-        <div className="layout-tools"><button title="Toggle inspector" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button><button title="Toggle activity panel" aria-label="Toggle activity panel" aria-pressed={prefs.bottom} onClick={() => change({ bottom: !prefs.bottom })}><PanelBottom/></button></div>
+        <div className="layout-tools"><button className="search-shortcut" aria-label="Global search" onClick={() => setPalette(true)}><Search/> <kbd>Ctrl K</kbd></button><button title="Toggle inspector" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button><button title="Toggle activity panel" aria-label="Toggle activity panel" aria-pressed={prefs.bottom} onClick={() => change({ bottom: !prefs.bottom })}><PanelBottom/></button></div>
       </header>
       {error && <div className="error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={14}/></button></div>}
       <WorkspaceTabs/>

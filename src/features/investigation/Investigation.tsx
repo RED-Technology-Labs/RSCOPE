@@ -1,3 +1,4 @@
+import { InvestigationHeader } from './InvestigationHeader'
 import { Activity, ArrowUpRight, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Scene } from '../../scene3d/Scene'
@@ -15,10 +16,10 @@ export function Investigation() {
   const dns = events.find(e => e.stage === 'DNS' && e.status === 'completed')?.data?.observations ?? []
   const certs = events.find(e => e.stage === 'Certificates' && e.status === 'completed')?.data?.names ?? {}
   return <div className="investigation">
+    <InvestigationHeader events={events}/>
     <Scene/>
     <section className="progress">
       <div className="section-caption"><Activity size={15}/> Investigation</div>
-      <h1>{domain || 'Domain investigation'}</h1>
       <p>{running ? 'Collecting observations' : latest ? 'Review collected evidence by stage.' : 'Enter a public domain to collect DNS, registration, hosting, web, and certificate evidence.'}</p>
       <div className="switcher">{(['Stages','Relationships'] as const).map(t => <button key={t} className={tab === t ? 'chosen' : ''} onClick={() => setTab(t)}>{t}</button>)}</div>
       {tab === 'Stages' ? <ol className="stages">{stages.map(stage => {
