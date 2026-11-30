@@ -254,6 +254,13 @@ try {
   await waitFor(() => js('document.querySelector(".event-list").dataset.scrolling === "true"'), 'Scrolling did not reveal the scrollbar.')
   await waitFor(() => js('!document.querySelector(".event-list").hasAttribute("data-scrolling")'), 'Scrollbar did not hide after idle.')
   await waitFor(() => js('Number(getComputedStyle(document.querySelector(".event-list")).getPropertyValue("--scroll-visibility")) === 0'), 'Scrollbar fade did not complete.')
+  assert(await js(`(() => {
+    const trace = document.querySelector('.terminal-layout .trace-card').getBoundingClientRect()
+    const menu = document.querySelector('.terminal-layout .activity-dock').getBoundingClientRect()
+    const brand = document.querySelector('.brand-icon')
+    return Math.abs(trace.width / menu.width - 2) < .1 && menu.left >= trace.right &&
+      brand.complete && brand.naturalWidth > 0 && document.querySelector('.brand-wordmark').textContent.includes('Domain Intelligence')
+  })()`), 'The console, side menu or title branding did not render as expected.')
   const centerEvents = await js('document.querySelector(".trace-card .event-list").textContent')
   await click('Logs')
   await waitFor(() => js('document.querySelector(".activity-side h2")?.textContent.includes("Collector logs") && !!document.querySelector(".activity-side-list button")'), 'Logs did not open on the side.')

@@ -1,3 +1,4 @@
+import radarMark from '../../assets/icons/rscope-metal.svg'
 import { TimelineWorkspace } from '../features/timeline/TimelineWorkspace'
 import { ToolbarHint } from './ToolbarHint'
 import { JsonExplorer } from '../features/explorer/JsonExplorer'
@@ -146,7 +147,7 @@ export function App() {
         if (!Details) go('Investigation')
         inspect({ title: value, data: match.length ? { addresses: match } : { status: 'No current investigation evidence', type } })
       }}/>
-    <aside className="rail"><button className="brand-mark" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}><Radar size={23}/><b>RSCOPE</b></button>
+    <aside className="rail"><button className="brand-mark" aria-label="Toggle navigation" aria-expanded={prefs.expanded} onClick={() => change({ expanded: !prefs.expanded })}><img className="brand-icon" src={radarMark} alt=""/><span className="brand-wordmark" aria-hidden="true"><b>R-Scope</b><small>Domain Intelligence</small></span></button>
       <nav aria-label="Modules"> {moduleRegistry.map(({ title, icon: Icon, workspace }) => <button key={title} aria-label={title + (workspace ? '' : ' (planned)')} aria-current={module === title ? 'page' : undefined} onClick={() => go(title, ['Infrastructure', 'JSON', '3D Timeline'].includes(title) ? useWorkspace.getState().id || undefined : undefined)}>
         <Icon size={18}/><span className="rail-label" aria-hidden="true">{title}</span>
       </button>)}</nav>

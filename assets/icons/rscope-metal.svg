@@ -1,0 +1,35 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="512" height="512" viewBox="0 0 512 512">
+  <title>R-Scope metallic radar</title>
+  <defs>
+    <linearGradient id="plate" x2=".88" y2="1">
+      <stop stop-color="#969da0"/><stop offset=".28" stop-color="#626b70"/><stop offset=".60" stop-color="#333a3e"/><stop offset="1" stop-color="#181c1f"/>
+    </linearGradient>
+    <linearGradient id="sheen" x1="0" y1="1" x2="1" y2="0">
+      <stop offset=".32" stop-color="#e9edef" stop-opacity="0"/><stop offset=".43" stop-color="#e9edef" stop-opacity=".08"/>
+      <stop offset=".481" stop-color="#e9edef" stop-opacity=".38"/><stop offset=".494" stop-color="#fff" stop-opacity=".66"/>
+      <stop offset=".507" stop-color="#d4dade" stop-opacity=".20"/><stop offset=".57" stop-color="#d4dade" stop-opacity="0"/>
+    </linearGradient>
+    <linearGradient id="ink" gradientUnits="userSpaceOnUse" x2="0" y2="24">
+      <stop stop-color="#fff"/><stop offset=".63" stop-color="#e4e9eb"/><stop offset="1" stop-color="#b1bbbf"/>
+    </linearGradient>
+    <pattern id="grain" width="5" height="5" patternUnits="userSpaceOnUse">
+      <path d="M0 .5h5" stroke="#fff" stroke-opacity=".12"/><path d="M0 2.5h5" stroke="#101416" stroke-opacity=".3"/>
+    </pattern>
+    <clipPath id="face"><rect x="14" y="14" width="484" height="484" rx="96"/></clipPath>
+    <!-- Radar geometry from Lucide, ISC license. -->
+    <g id="radar" fill="none" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round">
+      <path d="M19.07 4.93A10 10 0 0 0 6.99 3.34M4 6h.01M2.29 9.62A10 10 0 1 0 21.31 8.35M16.24 7.76A6 6 0 1 0 8.23 16.67M12 18h.01M17.99 11.66A6 6 0 0 1 15.77 16.67M13.41 10.59l5.66-5.66"/>
+      <circle cx="12" cy="12" r="2"/>
+    </g>
+  </defs>
+  <rect width="512" height="512" rx="110" fill="#101416"/>
+  <rect x="6" y="6" width="500" height="500" rx="104" fill="#687075"/>
+  <g clip-path="url(#face)">
+    <rect width="512" height="512" fill="url(#plate)"/>
+    <rect width="512" height="512" fill="url(#sheen)"/>
+    <rect width="512" height="512" fill="url(#grain)" opacity=".35"/>
+    <rect x="15" y="15" width="482" height="482" rx="95" fill="none" stroke="#e2e8eb" stroke-opacity=".25" stroke-width="2"/>
+  </g>
+  <use href="#radar" transform="translate(112 117) scale(12)" stroke="#101416" opacity=".65"/>
+  <use href="#radar" transform="translate(112 112) scale(12)" stroke="url(#ink)"/>
+</svg>
