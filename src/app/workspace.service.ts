@@ -1,7 +1,15 @@
 import { invoke } from '@tauri-apps/api/core'
 import type { Event, Run } from '../model'
 import { update, useWorkspace } from '../workspace'
-export const go = (module: string) => update(s => ({ module, tabs: s.tabs.includes(module) ? s.tabs : [...s.tabs, module] }))
+import { makeTab, type WorkspaceTab } from './workspace.types'
+
+export function activate(tab: WorkspaceTab) {
+  update({ module: tab.title, tabId: tab.id })
+}
+export function go(title: string, resource?: string, newTab = false) {
+  const tab = makeTab(title, resource, newTab ? crypto.randomUUID() : undefined)
+  update(s => ({ module: title, tabId: tab.id, tabs: s.tabs.some(t => t.id === tab.id) ? s.tabs : [...s.tabs, tab] }))
+}
 export const loadHistory = () => invoke<Run[]>('history').then(runs => update({ runs }))
 export const stored = (id: string) => invoke<Event[]>('events', { id })
 

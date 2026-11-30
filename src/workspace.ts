@@ -1,9 +1,11 @@
 import { create } from 'zustand'
+import { defaultTab, type WorkspaceTab } from './app/workspace.types'
 import type { Event, Payload, Point, Run } from './model'
 
 type Workspace = {
   module: string
-  tabs: string[]
+  tabs: WorkspaceTab[]
+  tabId: string
   id: string
   active: string
   events: Event[]
@@ -13,6 +15,6 @@ type Workspace = {
   replay: number | null
 }
 export const useWorkspace = create<Workspace>(() => ({
-  module: 'Investigation', tabs: ['Investigation'], id: '', active: '', events: [], runs: [], result: null, local: null, replay: null,
+  module: 'Investigation', tabs: [defaultTab], tabId: defaultTab.id, id: '', active: '', events: [], runs: [], result: null, local: null, replay: null,
 }))
 export const update = useWorkspace.setState

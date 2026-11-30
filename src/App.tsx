@@ -12,13 +12,15 @@ import { locationPoint } from './scene3d/location'
 import { Investigation } from './features/investigation/Investigation'
 import { ActivityPanel } from './features/investigation/ActivityPanel'
 import { History } from './features/history/History'
+import { WorkspaceTabs } from './ui/WorkspaceTabs'
+import { defaultTab, restoreTabs, type WorkspaceTab } from './app/workspace.types'
 import { Inspector } from './ui/Inspector'
 import { go, loadHistory } from './app/workspace.service'
 import type { Event, Payload } from './model'
 import { update, useWorkspace } from './workspace'
 
-type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: string[]; module: string }
-const defaults: Preferences = { geo: true, expanded: false, inspector: true, bottom: true, height: 174, tabs: ['Investigation'], module: 'Investigation' }
+type Preferences = { geo: boolean; expanded: boolean; inspector: boolean; bottom: boolean; height: number; tabs: (string | WorkspaceTab)[]; module: string; tabId: string }
+const defaults: Preferences = { geo: true, expanded: false, inspector: true, bottom: true, height: 174, tabs: [defaultTab], module: 'Investigation', tabId: defaultTab.id }
 type ContentProps = { prefs: Preferences; change: (next: Partial<Preferences>) => void }
 type Module = { title: string; icon: LucideIcon; workspace?: ComponentType<ContentProps>; inspector?: ComponentType; activity?: ComponentType }
 const moduleRegistry: Module[] = [
@@ -38,7 +40,7 @@ function Settings({ prefs, change }: ContentProps) {
 }
 
 export function App() {
-  const { module, tabs, active, events } = useWorkspace()
+  const { module, tabs, tabId, active, events } = useWorkspace()
   const [prefs, setPrefs] = useState(defaults)
   const [loaded, setLoaded] = useState(false)
   const [ready, setReady] = useState(false)
@@ -64,10 +66,10 @@ export function App() {
       if (!alive) return
       const next = { ...defaults, ...saved }
       const allowed = (title: string) => moduleRegistry.some(m => m.title === title)
-      next.tabs = next.tabs.filter(allowed)
-      next.module = allowed(next.module) ? next.module : defaults.module
+      const restored = restoreTabs(next.tabs, allowed)
+      const selected = restored.find(t => t.id === saved.tabId) ?? restored.find(t => t.title === saved.module) ?? restored[0] ?? defaultTab
       setPrefs(next)
-      update({ tabs: [...new Set([...next.tabs, next.module])], module: next.module })
+      update({ tabs: restored.length ? restored : [defaultTab], module: selected.title, tabId: selected.id })
       setLoaded(true)
     }).catch(e => setError(String(e)))
     void loadHistory().catch(e => setError(String(e)))
@@ -75,9 +77,9 @@ export function App() {
   }, [])
   useEffect(() => {
     if (!loaded) return
-    const timeout = setTimeout(() => { void invoke('preferences', { value: { ...prefs, tabs, module } }).catch(e => setError(String(e))) }, 200)
+    const timeout = setTimeout(() => { void invoke('preferences', { value: { ...prefs, tabs, module, tabId } }).catch(e => setError(String(e))) }, 200)
     return () => clearTimeout(timeout)
-  }, [loaded, prefs, tabs, module])
+  }, [loaded, prefs, tabs, module, tabId])
   useEffect(() => {
     if (!loaded) return
     let alive = true
@@ -113,12 +115,9 @@ export function App() {
         <div className="layout-tools"><button title="Toggle inspector" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button><button title="Toggle activity panel" aria-label="Toggle activity panel" aria-pressed={prefs.bottom} onClick={() => change({ bottom: !prefs.bottom })}><PanelBottom/></button></div>
       </header>
       {error && <div className="error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={14}/></button></div>}
-      <div className="tabs" aria-label="Workspace tabs">{tabs.map(title => <div className={module === title ? 'current' : ''} key={title}><button onClick={() => go(title)}>{title}</button>{tabs.length > 1 && <button aria-label={'Close ' + title} onClick={() => update(s => {
-        const remaining = s.tabs.filter(t => t !== title)
-        return { tabs: remaining, module: s.module === title ? remaining.at(-1)! : s.module }
-      })}><X size={12}/></button>}</div>)}</div>
+      <WorkspaceTabs/>
       <div className="body">
-        <main><div className="module-content">{Workspace ? <Workspace prefs={prefs} change={change}/> : <section className="page"><h1>{module}</h1><p>This module is planned.</p></section>}</div>
+        <main><div className="module-content" id="workspace-panel" role="tabpanel" key={tabId}>{Workspace ? <Workspace prefs={prefs} change={change}/> : <section className="page"><h1>{module}</h1><p>This module is planned.</p></section>}</div>
         {prefs.bottom && Bottom && <section className="bottom" style={{ height: prefs.height }}>
           <div className="resize" role="separator" aria-label="Resize activity panel" aria-orientation="horizontal" tabIndex={0} onKeyDown={e => {
             if (e.key === 'ArrowUp' || e.key === 'ArrowDown') { e.preventDefault(); change({ height: Math.min(400, Math.max(100, prefs.height + (e.key === 'ArrowUp' ? 12 : -12))) }) }

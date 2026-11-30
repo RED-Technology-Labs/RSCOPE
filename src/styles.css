@@ -104,3 +104,6 @@ footer{height:25px;display:flex;align-items:center;justify-content:space-between
 .view-tools, .toolbar form { box-shadow: 0 4px 14px rgb(0 0 0 / .14); }
 .toolbar form button { background: var(--surface-3); color: var(--text-primary); border: 1px solid var(--border-default); }
 .toolbar form button:not(:disabled):hover { background: var(--surface-hover); }
+
+.tab-menu { position: fixed; z-index: 30; display: grid; min-width: 155px; padding: 4px; background: var(--surface-2); border: 1px solid var(--border-default); border-radius: 5px; box-shadow: 0 8px 22px #0006; }
+.tab-menu button { padding: 6px 10px; text-align: left; }
