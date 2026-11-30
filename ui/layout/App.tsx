@@ -161,6 +161,7 @@ export function App() {
           <button type="button" className="shortcut-key" aria-label="Global search" onClick={() => { setPaletteQuery(''); setPalette(true) }}><kbd>Ctrl + K</kbd></button>
           <button className="icon-button" aria-label="Investigate" disabled={!ready || !!active}><ArrowUpRight size={16}/></button>
         </form>
+        <div className="toolbar-hint" aria-live="polite"><span>{hint}</span></div>
         <div className="layout-tools">
           {active && <button className="icon-button" aria-label="Cancel" onClick={() => { void invoke('cancel', { id: active }).catch(e => setError(String(e))) }}><Square size={15}/></button>}
           <button className="icon-button" aria-label="Toggle inspector" aria-pressed={prefs.inspector} onClick={() => change({ inspector: !prefs.inspector })}><PanelRight/></button>
@@ -168,7 +169,6 @@ export function App() {
           <button className="icon-button" aria-label="Open settings" onClick={() => go('Settings')}><Settings2 size={16}/></button>
         </div>
       </header>
-      <div className="toolbar-hint" aria-live="polite"><span>{hint || module}</span></div>
       {error && <div className="error" role="alert">{error}<button aria-label="Dismiss error" onClick={() => setError('')}><X size={14}/></button></div>}
       <div className="body">
         <main><div className="module-content" id="workspace-panel" role="tabpanel" key={tabId}>{Workspace ? <Workspace prefs={prefs} change={change}/> : <section className="page"><h1>{module}</h1><p>This module is planned.</p></section>}</div>

@@ -1,3 +1,4 @@
+import { Diff, Flag } from 'lucide-react'
 import { useState } from 'react'
 import { go, stored } from '../../services/workspace.service'
 import type { Event, Payload, Run } from '../../../modules/core-types/model'
@@ -37,8 +38,8 @@ export function History() {
     {error && <p role="alert">{error}</p>}
     {runs.map(run => <div className="history-row" key={run.id}>
       <button disabled={!!active} onClick={() => void open(run)}>{run.domain}</button><span>{new Date(run.started).toLocaleString()}</span><span>{run.status}</span>
-      <button disabled={run.status !== 'completed'} onClick={() => setBaseline(run.id)}>{baseline === run.id ? 'Baseline selected' : 'Set baseline'}</button>
-      <button disabled={run.status !== 'completed' || baseline === run.id || !runs.some(r => r.id === baseline && r.domain === run.domain)} onClick={() => void compare(run)}>Compare</button>
+      <button className="icon-button" aria-label="Set baseline" aria-pressed={baseline === run.id} disabled={run.status !== 'completed'} onClick={() => setBaseline(run.id)}><Flag size={15}/></button>
+      <button className="icon-button" aria-label="Compare" disabled={run.status !== 'completed' || baseline === run.id || !runs.some(r => r.id === baseline && r.domain === run.domain)} onClick={() => void compare(run)}><Diff size={15}/></button>
     </div>)}
     {!runs.length && <p>No investigations saved.</p>}
   </section>

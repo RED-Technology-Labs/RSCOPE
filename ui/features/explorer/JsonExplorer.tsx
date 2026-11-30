@@ -1,3 +1,4 @@
+import { Braces, Code, Copy, Download, ListTree, Maximize2, Minimize2, Scan } from 'lucide-react'
 import { useDeferredValue, useEffect, useMemo, useState } from 'react'
 import { useEvidenceRun } from '../investigation/useEvidenceRun'
 import { investigationEvidence } from '../../../modules/domain-investigation/evidence'
@@ -81,14 +82,16 @@ export function JsonExplorer() {
       <label>Evidence <select value={source} onChange={e => { setSource(e.target.value === 'selection' ? 'selection' : 'events'); setSelectedPath(undefined) }}>
         <option value="events">Investigation events</option><option value="selection" disabled={!selection}>Inspector selection</option>
       </select></label>
-      <div className="json-modes">{(['tree','formatted','raw'] as const).map(option => <button key={option} aria-pressed={mode === option} onClick={() => { if (mode !== option) { setSerialized(''); setMode(option) } }}>{option[0].toUpperCase() + option.slice(1)}</button>)}</div>
-      <button aria-label="Copy selected JSON value" disabled={selected === undefined} onClick={() => void copy(selected)}>Copy selected</button>
-      <button onClick={() => void copy(value)}>Copy JSON</button><button onClick={download}>Export JSON</button>
+      <div className="json-modes">{([{ id:'tree', label:'Tree', icon:ListTree }, { id:'formatted', label:'Formatted', icon:Code }, { id:'raw', label:'Raw', icon:Braces }] as const).map(({ id, label, icon: Icon }) =>
+        <button key={id} className="icon-button" aria-label={label} aria-pressed={mode === id} onClick={() => { if (mode !== id) { setSerialized(''); setMode(id) } }}><Icon size={15}/></button>)}</div>
+      <button className="icon-button" aria-label="Copy selected JSON value" disabled={selected === undefined} onClick={() => void copy(selected)}><Scan size={15}/></button>
+      <button className="icon-button" aria-label="Copy JSON" onClick={() => void copy(value)}><Copy size={15}/></button>
+      <button className="icon-button" aria-label="Export JSON" onClick={download}><Download size={15}/></button>
     </div>
     <div className="json-tools">
       <input aria-label="Search within JSON" placeholder="Search within JSON" value={query} onChange={e => { setQuery(e.target.value); setLimit(pageSize); setMode('tree') }}/>
-      <button disabled={mode !== 'tree'} onClick={() => { setAll(true); setClosed(new Set()) }}>Expand all</button>
-      <button disabled={mode !== 'tree'} onClick={() => { setAll(false); setOpen(new Set()) }}>Collapse all</button>
+      <button className="icon-button" aria-label="Expand all" disabled={mode !== 'tree'} onClick={() => { setAll(true); setClosed(new Set()) }}><Maximize2 size={15}/></button>
+      <button className="icon-button" aria-label="Collapse all" disabled={mode !== 'tree'} onClick={() => { setAll(false); setOpen(new Set()) }}><Minimize2 size={15}/></button>
       <span role="status">{notice}</span>
     </div>
     {mode === 'tree' ? <div className="json-tree">{rows.slice(0, limit).map(row => <div key={row.path} className="json-row" style={{ paddingInlineStart: Math.min(row.depth, 18) * 15 + 8 }}>
