@@ -1,10 +1,14 @@
 # Unified intelligence architecture
 
-This is the Phase 0 proposal. The [audit](audits/PHASE_0_ARCHITECTURE_AUDIT.md) documents current behavior.
+This document defines the Phase 0 proposal. Batch 1 implements the DNS and Web normalization bridge, atomic persistence and a referenced snapshot. See the [Batch 1 implementation audit](audits/BATCH_1_IMPLEMENTATION.md) for current coverage.
+
+The live adapter still owns the existing Tokio scheduler and publishes the legacy event only after SQLite commits both forms. The domain crate projects typed fragments without a Tauri dependency. A read-only IPC command builds the canonical snapshot off the UI thread. Existing workspaces retain their current evidence bindings while a typed frontend service makes the snapshot available for later consumers.
 
 One domain submission produces one run ID, policy snapshot, append-only event feed and evidence graph. Use existing module boundaries first. Platform adapts IPC and window events. A runtime-independent orchestrator owns job state. Domain adapters return typed evidence. Storage commits evidence and events. React reads snapshots and paginated projections and owns selection, replay and display state.
 
 ## Lifecycle
+
+The remaining steps describe the target architecture, including scheduler extraction, leases, per-task retries and cursors.
 
 1. Normalize the input, record the target and resolve the user's collection policy. Persist the run before dispatch.
 2. Plan a dependency DAG. Run DNS, permitted registry and historical lookups independently. Mail policy consumes DNS evidence. Address enrichment consumes admitted DNS answers. User-enabled bounded HTTP/TLS contributes measured response metadata. Technology rules consume existing response evidence without making requests. Newly observed names, hosts and redirects are evidence and do not extend the execution scope.

@@ -1,0 +1,214 @@
+use super::*;
+
+const AT: &str = "2026-11-30T12:00:00Z";
+
+fn dns_fixture() -> Value {
+    let records = json!([
+        {"name":"EXAMPLE.COM.","type":1,"TTL":120,"data":"192.0.2.1"},
+        {"name":"example.com.","type":1,"TTL":180,"data":"192.0.2.2"},
+        {"name":"example.com.","type":28,"TTL":60,"data":"2001:0db8:0:0::1"},
+        {"name":"www.example.com.","type":5,"TTL":120,"data":"EXAMPLE.COM."},
+        {"name":"example.com.","type":15,"TTL":300,"data":"10 mail.example.com."},
+        {"name":"example.com.","type":2,"TTL":300,"data":"ns.example.com."},
+        {"name":"example.com.","type":16,"TTL":300,"data":"v=spf1 -all"},
+        {"name":"example.com.","type":6,"TTL":300,"data":"ns.example.com. help.example.com. 1 2 3 4 5"}
+    ]);
+    json!({"observations":[
+        {"name":"example.com","type":"A","outcome":"answered","source":"First resolver","at":AT,"answers":records,"raw_response":{"Status":0,"Answer":records}},
+        {"name":"EXAMPLE.COM.","type":"A","outcome":"answered","source":"Second resolver","answers":[
+            {"name":"example.com","type":1,"TTL":15,"data":"192.0.2.1"}
+        ]},
+        {"name":"example.com","type":"CAA","outcome":"nxdomain","rcode":3,"source":"Second resolver"},
+        {"name":"example.com","type":"MX","outcome":"resolver_error","rcode":2,"source":"Second resolver"},
+        {"name":"example.com","type":"AAAA","outcome":"query_failed","message":"request timed out","source":"Second resolver"}
+    ]})
+}
+
+fn web_fixture() -> Value {
+    json!({"method":"Direct HTTP","http":{"chain":[{"source":"http://example.com/","status":301,"redirect":"followed","redirect_url":"https://example.com/"}],
+        "followup_error":"TLS connection timed out"},
+        "https":{"chain":[{
+            "source":"https://example.com/","status":200,"at":AT,"header_ms":30,
+            "headers":{"content-type":["text/html"],"server":["example-server"]},
+            "certificate":{"sha256":"a".repeat(64),"verification":"verified","san":["example.com"],"issuer":"fixture","subject":"example.com"},
+            "referenced_resources":[{"url":"https://example.com/wp-content/script.js","type":"script"}],
+            "technology_indicators":[{"product":"WordPress","evidence":"https://example.com/wp-content/script.js","confidence":"indicative"},
+                {"product":"Unsupported","evidence":"missing"}]
+        }]},
+        "robots":{"message":"TLS trust error: certificate rejected"}
+    })
+}
+
+fn build(status: &str, collector_rows: &[(&str, &str, Value)], dual: bool) -> Value {
+    let run = json!({"id":"test-run","domain":"example.com","started":AT,"status":status});
+    let mut rows = vec![(
+        json!({"sequence":1,"stage":"Investigation","status":"started","at":AT,"data":{"input":"Example.COM."}}),
+        None,
+    )];
+    for (stage, state, data) in collector_rows {
+        let sequence = rows.len() as u64 + 1;
+        let mut event =
+            json!({"sequence":sequence,"stage":stage,"status":state,"at":AT,"data":data});
+        let fragment = if dual {
+            project("example.com", sequence, stage, state, AT, data).map(|fragment| {
+                event.as_object_mut().unwrap().remove("data");
+                serde_json::from_value(serde_json::to_value(fragment).unwrap()).unwrap()
+            })
+        } else {
+            None
+        };
+        rows.push((event, fragment));
+    }
+    rows.push((
+        json!({"sequence":rows.len()+1,"stage":"Investigation","status":status,"at":AT}),
+        None,
+    ));
+    snapshot(&run, rows)
+}
+
+#[test]
+fn dual_write_parity_preserves_dns_conflicts_http_tls_and_asset_evidence() {
+    let fixtures = [
+        ("DNS", "completed", dns_fixture()),
+        ("Web", "completed", web_fixture()),
+    ];
+    let stored = build("completed", &fixtures, true);
+    assert_eq!(
+        stored.to_string(),
+        build("completed", &fixtures, false).to_string()
+    );
+    assert_eq!(stored["target"]["input"], "Example.COM.");
+    assert_eq!(stored["investigation"]["status"], "partial");
+    let ids: Vec<_> = array(&stored["entities"])
+        .map(|e| e["id"].as_str().unwrap())
+        .collect();
+    for id in [
+        "domain:example.com",
+        "ip:2001:db8::1",
+        "ip:192.0.2.2",
+        "technology:wordpress",
+    ] {
+        assert!(ids.contains(&id));
+    }
+    let edge = array(&stored["relationships"])
+        .find(|edge| edge["to"] == "ip:192.0.2.1")
+        .unwrap();
+    let supporting: Vec<_> = array(&edge["observation_ids"]).collect();
+    assert_eq!(supporting.len(), 2);
+    let records: Vec<_> = array(&stored["observations"])
+        .filter(|obs| supporting.contains(&&obs["id"]))
+        .collect();
+    assert_eq!(records[0]["normalized"]["TTL"], 120);
+    assert_eq!(records[1]["normalized"]["TTL"], 15);
+    assert_ne!(records[0]["source_id"], records[1]["source_id"]);
+    assert_eq!(records[0]["collected_at"], AT);
+    for kind in [
+        "resolves_to",
+        "aliases",
+        "mail_exchange",
+        "name_server",
+        "serves_web",
+        "presents_certificate",
+        "indicates_technology",
+    ] {
+        assert!(array(&stored["relationships"]).any(|edge| edge["kind"] == kind));
+    }
+    assert!(array(&stored["observations"]).any(|obs| obs["normalized"]["outcome"] == "nxdomain"));
+    assert!(array(&stored["observations"]).any(|obs| obs["normalized"]["redirect"] == "followed"));
+    assert!(array(&stored["observations"])
+        .any(|obs| obs["kind"] == "tls.peer_leaf" && obs["verification"] == "verified"));
+    assert!(array(&stored["observations"])
+        .any(|obs| obs["kind"] == "technology.indicator" && obs["classification"] == "inferred"));
+    assert!(!ids.contains(&"technology:unsupported"));
+    for edge in array(&stored["relationships"]) {
+        assert!(
+            ids.contains(&edge["from"].as_str().unwrap())
+                && ids.contains(&edge["to"].as_str().unwrap())
+        );
+        for id in array(&edge["observation_ids"]) {
+            assert!(array(&stored["observations"]).any(|observation| observation["id"] == *id));
+        }
+    }
+    let fixture = dns_fixture();
+    let evidence = array(&stored["evidence"])
+        .find(|record| record["id"] == "event:2#/observations/0")
+        .unwrap();
+    assert_eq!(
+        evidence["sha256"],
+        digest(fixture["observations"][0].to_string().as_bytes())
+    );
+}
+
+#[test]
+fn lifecycle_retains_completed_siblings_and_cancellation() {
+    let good_dns =
+        json!({"observations":[{"name":"example.com","source":"resolver","outcome":"no_data"}]});
+    let good_web = json!({"method":"Direct HTTP","http":{"chain":[{"source":"http://example.com/","status":200}]}});
+    let failed = json!({"message":"fixture timeout"});
+    let all_completed: Vec<_> = crate::STAGES
+        .iter()
+        .map(|&stage| {
+            let data = match stage {
+                "DNS" => good_dns.clone(),
+                "Web" => good_web.clone(),
+                _ => json!({}),
+            };
+            (stage, "completed", data)
+        })
+        .collect();
+    let complete = build("completed", &all_completed, true);
+    assert_eq!(complete["investigation"]["status"], "completed");
+    assert_eq!(
+        array(&complete["collector_results"]).count(),
+        crate::STAGES.len()
+    );
+    for (dns_status, dns_data, web_status, web_data, run_status, expected, evidence_count) in [
+        (
+            "completed",
+            &good_dns,
+            "completed",
+            &good_web,
+            "completed",
+            "completed",
+            2,
+        ),
+        (
+            "completed",
+            &good_dns,
+            "unavailable",
+            &failed,
+            "completed",
+            "partial",
+            1,
+        ),
+        (
+            "unavailable",
+            &failed,
+            "completed",
+            &good_web,
+            "completed",
+            "partial",
+            1,
+        ),
+        (
+            "completed",
+            &good_dns,
+            "cancelled",
+            &failed,
+            "cancelled",
+            "cancelled",
+            1,
+        ),
+    ] {
+        let snapshot = build(
+            run_status,
+            &[
+                ("DNS", dns_status, dns_data.clone()),
+                ("Web", web_status, web_data.clone()),
+            ],
+            true,
+        );
+        assert_eq!(snapshot["investigation"]["status"], expected);
+        assert_eq!(array(&snapshot["observations"]).count(), evidence_count);
+    }
+}

@@ -11,6 +11,7 @@ struct Run {
     id: String,
     db: PathBuf,
     sequence: u64,
+    domain: String,
 }
 impl Run {
     fn emit(&mut self, stage: &str, status: &str, data: Value) -> Result<()> {
@@ -24,7 +25,15 @@ impl Run {
             at: Utc::now().to_rfc3339(),
             data,
         };
-        storage::persist_event(&self.db, &event)?;
+        let fragment = sources::unified::project(
+            &self.domain,
+            event.sequence,
+            stage,
+            status,
+            &event.at,
+            &event.data,
+        );
+        storage::persist_event(&self.db, &event, fragment.as_ref())?;
         if stage == "Investigation" && status != "started" {
             if let Ok(mut jobs) = self.app.state::<Local>().jobs.lock() {
                 jobs.remove(&self.id);
@@ -71,10 +80,12 @@ pub fn start(input: &str, id: &str, app: AppHandle, local: &Local) -> Result<()>
         id: id.clone(),
         db: local.path.clone(),
         sequence: 0,
+        domain: name.clone(),
     };
+    let input = input.trim().to_owned();
     tauri::async_runtime::spawn(async move {
         let result = async {
-            run.emit("Investigation","started",json!({"domain":name}))?;
+            run.emit("Investigation","started",json!({"domain":name,"input":input}))?;
             let mut tasks = JoinSet::new();
             let mut pending = HashMap::new();
             let run_sources = Arc::new(sources::RunSources::default());

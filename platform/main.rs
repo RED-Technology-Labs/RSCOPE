@@ -32,6 +32,17 @@ fn events(id: String, local: State<Local>) -> Result<Vec<Value>> {
 }
 
 #[tauri::command]
+async fn investigation_snapshot(id: String, local: State<'_, Local>) -> Result<Option<Value>> {
+    let path = local.path.clone();
+    tauri::async_runtime::spawn_blocking(move || {
+        storage::snapshot_rows(&path, &id)
+            .map(|saved| saved.map(|(run, rows)| sources::unified::snapshot(&run, rows)))
+    })
+    .await
+    .map_err(err)?
+}
+
+#[tauri::command]
 fn preferences(value: Option<Value>, local: State<Local>) -> Result<Value> {
     storage::preferences(&local.path, value)
 }
@@ -80,6 +91,7 @@ fn main() {
             investigate,
             cancel,
             events,
+            investigation_snapshot,
             history,
             preferences,
             location

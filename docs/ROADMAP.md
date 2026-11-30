@@ -2,11 +2,11 @@
 
 ## Phase 0 and later implementation
 
-Phase 0 defines the [unified architecture](UNIFIED_INTELLIGENCE_ARCHITECTURE.md), [contract](../schemas/investigation.schema.json) and [audit](audits/PHASE_0_ARCHITECTURE_AUDIT.md). Application behavior and database revision remain at the audited baseline.
+Phase 0 defines the [unified architecture](UNIFIED_INTELLIGENCE_ARCHITECTURE.md), [contract](../schemas/investigation.schema.json) and [audit](audits/PHASE_0_ARCHITECTURE_AUDIT.md). Batch 1 implemented the first migration slice and introduced SQLite revision 2. [Batch 1 audit](audits/BATCH_1_IMPLEMENTATION.md)
 
 | Order | Work and dependencies | Complexity and acceptance |
 | --- | --- | --- |
-| 1 | Type DNS and Web outputs and build a side-by-side legacy projection. Record uncertain or missing provenance. | Medium. Old runs open unchanged and fixtures match the legacy observations while preserving disagreement. |
+| 1 | Completed. Project DNS and Web evidence into typed fragments beside the legacy feed. Include peer TLS and existing resource-backed technology indicators. | Medium. Old runs open through the legacy path and fixed fixtures match both projections. |
 | 2 | Extract scheduling from Tauri once typed results exist. Add an additive storage migration for leases, attempt state, events and resumable cursors. | High. Handle cancellation, disk failure, duplicate dispatch and restart without duplicate observations or false completion. |
 | 3 | Index entities and evidence. Version the blob store. Implement import/export after storage snapshots are stable. | High. Validate previous versions, hashes and references, test lossless allowed export/import and bound memory for large files. |
 | 4 | Move renderers to shared graph IDs and paginated projections. Add dataset registry and local fingerprint rules after provenance support. | High. Selection and replay agree across views. Distinguish heuristic signals and stale datasets. Profile thousands of entities on Windows. |

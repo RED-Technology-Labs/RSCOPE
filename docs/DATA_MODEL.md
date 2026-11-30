@@ -1,8 +1,8 @@
 # Data model
 
-## Proposed canonical contract
+## Canonical contract
 
-The [version 1.0 schema](../schemas/investigation.schema.json) is a Phase 0 interchange contract. The current SQLite format is described below and remains readable.
+The [version 1.0 schema](../schemas/investigation.schema.json) defines the interchange contract. Batch 1 implements its referenced snapshot mode for existing DNS and Web collectors, including peer TLS and resource-based technology indicators. The original event format remains readable.
 
 | Record | Identity and semantics |
 | --- | --- |
@@ -18,6 +18,12 @@ Classification uses observed, measured, inferred, estimated or simulated. Proven
 Import must validate schema and format before writing, then verify unique IDs, canonical keys, reference integrity, sequence order, temporal consistency, policy metadata and embedded byte hashes. JSON Schema covers record shape, not cross-record integrity. Imported records are inert. Legacy conversion maps known facts, preserves source envelopes where exportable, records conversion gaps and leaves the original rows intact. Preserve local run IDs with collision-safe import mapping.
 
 ## Current persisted run format
+
+Schema revision 2 adds `unified_fragments`, keyed by the existing run ID and event sequence. DNS and Web terminal events write their canonical fragment in the same transaction as the legacy event. Existing records are projected on demand, and fragments are never backfilled. The snapshot API reads a single run in sequence from a consistent database read. Its `exported_at` field uses the last committed event time as a deterministic snapshot watermark.
+
+Evidence references have the form `event:<sequence>#<JSON Pointer>` and resolve against the original event's `data` field within that run. The SHA-256 covers the referenced JSON value serialized by Rust. DNS retains resolver JSON for new results. Web retains each exchange's recorded URL, headers, timings and redirect decision in its original event. Endpoint and certificate entities are separate. New peer leaf records include a SHA-256 DER fingerprint. Older leaves without fingerprints remain endpoint observations. Handshake failure has no certificate entity. The collector exposes HTTP version and leaves negotiated TLS version unknown.
+
+Observations are attached to a run through the snapshot envelope. Entity first and last seen times are derived from supporting observations when available. Duplicate edges accumulate observation IDs without collapsing conflicting resolver records. Confidence `1` represents a direct evidence link. Confidence `0` represents a link without verified or calibrated confidence, such as an indicative technology match. Check classification and verification alongside the score.
 
 Stored runs carry ID, domain, start time and status. Events are ordered by run ID and sequence and carry UTC time, stage, status and collector-specific data.
 

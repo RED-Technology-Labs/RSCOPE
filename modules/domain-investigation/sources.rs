@@ -87,7 +87,9 @@ async fn dns(client: &Client, resolver: (&str, &str), name: &str, kind: &str) ->
         }
         body.extend_from_slice(&chunk);
     }
-    let mut row = dns_observation(serde_json::from_slice(&body).map_err(err)?)?;
+    let response = serde_json::from_slice(&body).map_err(err)?;
+    let mut row = dns_observation(&response)?;
+    row["raw_response"] = response;
     row["source"] = json!(resolver.0);
     row["method"] = json!("DNS over HTTPS");
     row["name"] = json!(name);
@@ -98,7 +100,7 @@ async fn dns(client: &Client, resolver: (&str, &str), name: &str, kind: &str) ->
     Ok(row)
 }
 
-fn dns_observation(data: Value) -> Result<Value> {
+fn dns_observation(data: &Value) -> Result<Value> {
     let rcode = data["Status"]
         .as_u64()
         .filter(|status| *status <= 4095)
@@ -309,6 +311,7 @@ fn certificate(der: &[u8]) -> Option<Value> {
     let key = cert.public_key();
     Some(
         json!({"subject":cert.subject().to_string(),"issuer":cert.issuer().to_string(),
+        "sha256":crate::unified::digest(der),"verification":"verified",
         "serial":cert.raw_serial_as_string(),"valid_from":cert.validity().not_before.to_rfc2822().ok(),
         "valid_until":cert.validity().not_after.to_rfc2822().ok(),"san":san,
         "validity":if cert.validity().is_valid() {"valid"} else if cert.validity().not_after.timestamp() < chrono::Utc::now().timestamp() {"expired"} else {"not_yet_valid"},
@@ -422,8 +425,13 @@ async fn request(client: &Client, name: &str, initial: Url) -> Result<Value> {
             .and_then(|t| t.peer_certificate())
             .and_then(certificate);
         let mut row = json!({"source":url.as_str(),"status":status.as_u16(),"version":format!("{:?}",response.version()),
-            "headers":headers,"header_ms":started.elapsed().as_millis(),"certificate":leaf});
+            "headers":headers,"header_ms":started.elapsed().as_millis(),"certificate":leaf,
+            "at":chrono::Utc::now().to_rfc3339()});
         if matches!(status.as_u16(), 301 | 302 | 303 | 307 | 308) {
+            row["redirect_url"] = json!(location
+                .as_ref()
+                .filter(|url| url.username().is_empty() && url.password().is_none())
+                .map(Url::as_str));
             let next = location.filter(|u| {
                 u.host_str() == Some(name)
                     && u.port().is_none()
@@ -617,7 +625,7 @@ mod tests {
             .into_iter()
             .map(|kind| json!({"name":"example.com.","type":kind,"TTL":60,"data":"fixture"}))
             .collect();
-        let result = dns_observation(json!({"Status":0,"AD":false,"Answer":answers})).unwrap();
+        let result = dns_observation(&json!({"Status":0,"AD":false,"Answer":answers})).unwrap();
         assert_eq!(result["outcome"], "answered");
         assert_eq!(result["answers"], json!(answers));
         for (rcode, expected) in [
@@ -627,12 +635,12 @@ mod tests {
             (5, "resolver_error"),
         ] {
             assert_eq!(
-                dns_observation(json!({"Status":rcode})).unwrap()["outcome"],
+                dns_observation(&json!({"Status":rcode})).unwrap()["outcome"],
                 expected
             );
         }
-        assert!(dns_observation(json!({"Answer":[]})).is_err());
-        assert!(dns_observation(json!({"Status":0,"Answer":{}})).is_err());
+        assert!(dns_observation(&json!({"Answer":[]})).is_err());
+        assert!(dns_observation(&json!({"Status":0,"Answer":{}})).is_err());
     }
 
     #[tokio::test]
@@ -645,7 +653,7 @@ mod tests {
         let listener = TcpListener::bind("127.0.0.1:0").unwrap();
         let address = listener.local_addr().unwrap();
         let fixture = thread::spawn(move || {
-            for index in 0..2 {
+            for index in 0..3 {
                 let (mut socket, _) = listener.accept().unwrap();
                 socket
                     .set_read_timeout(Some(Duration::from_secs(2)))
@@ -672,6 +680,11 @@ mod tests {
             "stopped_by_redirect_policy"
         );
         assert!(request(&client, "127.0.0.1", url.clone())
+            .await
+            .unwrap_err()
+            .contains("Request timed out"));
+        let tls = Url::parse(&format!("https://{address}/")).unwrap();
+        assert!(request(&client, "127.0.0.1", tls)
             .await
             .unwrap_err()
             .contains("Request timed out"));
