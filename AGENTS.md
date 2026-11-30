@@ -1,0 +1,12 @@
+﻿# RSCOPE agent instructions
+
+Read this file before editing, then read the relevant guides in [docs](docs/ARCHITECTURE.md).
+
+- Preserve working workflows, modular boundaries and the charcoal design system. Make focused changes and avoid unnecessary rewrites.
+- Keep React views separate from IPC, state transitions and evidence transformation. Use typed contracts and test meaningful behavior.
+- Keep Tauri commands thin. Put Rust collection and validation in engine modules and persistence behind storage APIs.
+- Keep Three.js scenes independent of collection. Budget rendering work, dispose resources and respect reduced motion.
+- Preserve timestamps, sources, status and uncertainty. Keep persisted events backward compatible and distinguish observed data from inferred relationships.
+- Treat input, network data and stored evidence as untrusted. Keep credentials, private evidence and databases out of Git. Preserve public-address checks and request limits.
+- Run relevant builds and tests, document behavior and architecture changes, and report verification accurately.
+- Use Conventional Commits and push verified checkpoints when requested. Preserve unrelated work and branch history.

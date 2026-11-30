@@ -1,0 +1,9 @@
+﻿# Data model
+
+Stored runs carry ID, domain, start time and status. Events are ordered by run ID and sequence and carry UTC time, stage, status and collector-specific data.
+
+```json
+{"id":"run UUID","sequence":3,"stage":"DNS","status":"completed","at":"RFC 3339 UTC","data":{"observations":[]}}
+```
+
+Domain, address, certificate and registry entities are projections of evidence. Relationship types include DNS resolution, certificate name observations and approximate GeoIP relationships. Preserve collector source, timing and original fields. Treat proxy indicators as indicative evidence. The SQLite event stream is authoritative and entity projections are reconstructible.
