@@ -1,0 +1,14 @@
+node_modules/
+dist/
+target/
+src-tauri/gen/
+*.db*
+*.sqlite*
+.env*
+*.pem
+*.key
+credentials*
+*.log
+*.tmp
+.DS_Store
+Thumbs.db

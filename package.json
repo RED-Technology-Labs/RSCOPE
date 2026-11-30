@@ -1,0 +1,1 @@
+{"name":"rscope","version":"0.1.0","private":true,"type":"module","scripts":{"dev":"vite --strictPort","build":"tsc --noEmit && vite build","tauri":"tauri"}}
