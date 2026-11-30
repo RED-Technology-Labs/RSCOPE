@@ -6,8 +6,8 @@ import { go } from '../../app/workspace.service'
 
 export function InvestigationHeader({ events }: { events: Event[] }) {
   const { domain, run, dns, addresses, response, indicators } = investigationEvidence(events)
-  const id = useWorkspace(s => s.id)
-  const status = run?.status === 'started' ? 'running' : run?.status ?? 'ready'
+  const { id, active, replay } = useWorkspace()
+  const status = run?.status === 'started' ? active === id || replay !== null ? 'running' : 'interrupted' : run?.status ?? 'ready'
   return <header className="investigation-header">
     <div className="domain-identity"><Globe2 size={22}/><div><div className="domain-name">
       <h1>{domain ?? 'Domain investigation'}</h1><span className="status-chip"><i className={status}/>{status}</span>

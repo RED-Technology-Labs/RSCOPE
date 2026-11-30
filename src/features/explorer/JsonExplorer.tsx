@@ -81,7 +81,7 @@ export function JsonExplorer() {
       <label>Evidence <select value={source} onChange={e => { setSource(e.target.value === 'selection' ? 'selection' : 'events'); setSelectedPath(undefined) }}>
         <option value="events">Investigation events</option><option value="selection" disabled={!selection}>Inspector selection</option>
       </select></label>
-      <div className="json-modes">{(['tree','formatted','raw'] as const).map(option => <button key={option} aria-pressed={mode === option} onClick={() => { setSerialized(''); setMode(option) }}>{option[0].toUpperCase() + option.slice(1)}</button>)}</div>
+      <div className="json-modes">{(['tree','formatted','raw'] as const).map(option => <button key={option} aria-pressed={mode === option} onClick={() => { if (mode !== option) { setSerialized(''); setMode(option) } }}>{option[0].toUpperCase() + option.slice(1)}</button>)}</div>
       <button aria-label="Copy selected JSON value" disabled={selected === undefined} onClick={() => void copy(selected)}>Copy selected</button>
       <button onClick={() => void copy(value)}>Copy JSON</button><button onClick={download}>Export JSON</button>
     </div>
