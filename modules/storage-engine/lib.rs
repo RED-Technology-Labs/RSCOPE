@@ -17,10 +17,19 @@ pub struct InvestigationEvent<'a> {
     pub data: Value,
 }
 
-pub fn database(path: &Path) -> Result<Connection> {
+fn database(path: &Path) -> Result<Connection> {
     let db = Connection::open(path).map_err(err)?;
     db.busy_timeout(Duration::from_secs(5)).map_err(err)?;
     Ok(db)
+}
+pub fn create_run(path: &Path, id: &str, domain: &str, started: &str) -> Result<()> {
+    database(path)?
+        .execute(
+            "INSERT INTO runs VALUES (?,?,?,'running')",
+            params![id, domain, started],
+        )
+        .map_err(err)?;
+    Ok(())
 }
 pub fn history(path: &Path) -> Result<Vec<Value>> {
     let db = database(path)?;
@@ -72,9 +81,7 @@ pub fn initialize(path: &Path) -> rusqlite::Result<()> {
     let db = Connection::open(path)?;
     db.execute_batch("PRAGMA journal_mode=WAL;")?;
     if db.pragma_query_value(None, "user_version", |r| r.get::<_, i64>(0))? == 0 {
-        db.execute_batch("BEGIN; CREATE TABLE runs(id TEXT PRIMARY KEY,domain TEXT,started TEXT,status TEXT);
-                CREATE TABLE events(run_id TEXT,sequence INTEGER,payload TEXT,PRIMARY KEY(run_id,sequence));
-                CREATE TABLE settings(key TEXT PRIMARY KEY,value TEXT); PRAGMA user_version=1; COMMIT;")?;
+        db.execute_batch(include_str!("../../storage/migrations/0001_initial.sql"))?;
     }
     db.execute(
         "UPDATE runs SET status='interrupted' WHERE status='running'",

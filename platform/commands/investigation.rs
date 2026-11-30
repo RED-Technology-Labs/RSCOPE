@@ -1,7 +1,6 @@
 use super::{err, sources, storage, Local, Result};
 use chrono::Utc;
 use rscope_domain::domain;
-use rusqlite::params;
 use serde_json::{json, Value};
 use std::path::PathBuf;
 use tauri::{AppHandle, Emitter, Manager};
@@ -38,12 +37,7 @@ pub fn start(input: &str, id: &str, app: AppHandle, local: &Local) -> Result<()>
     if !jobs.is_empty() {
         return Err("Finish or cancel the current investigation first.".into());
     }
-    storage::database(&local.path)?
-        .execute(
-            "INSERT INTO runs VALUES (?,?,?,'running')",
-            params![id, name, Utc::now().to_rfc3339()],
-        )
-        .map_err(err)?;
+    storage::create_run(&local.path, &id, &name, &Utc::now().to_rfc3339())?;
     let (sender, mut cancel) = watch::channel(false);
     jobs.insert(id.clone(), (name.clone(), sender));
     let client = local.client.clone();
