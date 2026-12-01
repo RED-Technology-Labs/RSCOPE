@@ -8,6 +8,8 @@ The expansion projects CT names as historical observations, RDAP domain and addr
 
 Hostname identity uses `domain:<normalized name>` across roots and subdomains. A subdomain's role is represented by its kind within the current run. Saved legacy `subdomain:` IDs and attached edges are normalized when constructing a snapshot.
 
+Mail resolver queries retain accepted policy owners and status. A policy relationship requires an observed TXT answer. Web service keys use the recorded HTTP origin and port, and a service relationship references the response observation. Snapshot construction derives this relationship for both current and historical recorded responses.
+
 | Record | Identity and semantics |
 | --- | --- |
 | Entity | Opaque ID and unique kind/key pair. Host keys use normalized A-labels, IP keys use canonical binary address identity, certificate keys use DER fingerprints, and service keys include address, transport and port. Keep labels and timestamps out of identity. |

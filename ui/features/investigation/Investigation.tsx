@@ -56,7 +56,7 @@ export function Investigation({ onNewInvestigation }: { onNewInvestigation: () =
             <button type="button" disabled={!state.id} onClick={() => go('3D Timeline', state.id)}>Open investigation timeline<ArrowUpRight size={13}/></button>
             <button type="button" disabled={!state.id} onClick={() => go('JSON', state.id)}>Open evidence JSON<ArrowUpRight size={13}/></button>
           </div>
-        </div> : <DomainEvidence view={view} events={events}/>}
+        </div> : <DomainEvidence view={view} events={events} replaying={state.replay !== null}/>}
     </section>
   </div>
 }
