@@ -165,7 +165,7 @@ try {
   await click('Settings')
   await js('document.querySelector(".setting input").click()')
   await waitFor(async () => (await invoke('preferences')).geo === false, 'Startup location preference did not persist.')
-  await click('Investigation')
+  await click('Domains')
   assert(await waitFor(() => js('!!document.querySelector("canvas")?.getContext("webgl2")'), 'WebGL 2 globe unavailable.'))
   await waitFor(() => js('document.querySelector(".scene-foot")?.textContent.includes("Public location unavailable")'), 'Local map marker did not clear.')
   if (await js(`!!document.querySelector('[aria-label="Pause rotation"]')`)) await click('Pause rotation')
@@ -189,7 +189,7 @@ try {
   await key('.command-input input', 'ArrowDown')
   await key('.command-input input', 'Enter')
   await waitFor(() => js('!document.querySelector(".command-palette[open]")'), 'Enter did not close global search.')
-  await click('Investigation')
+  await click('Domains')
   await key('body', 'k', { ctrlKey: true })
   await key('.command-input input', 'Escape')
   await waitFor(() => js('!document.querySelector(".command-palette[open]")'), 'Escape did not close global search.')
@@ -213,9 +213,9 @@ try {
   await click('Toggle navigation')
   await waitFor(() => js('document.querySelector(".rail").offsetWidth === ' + sidebarWidth), 'Sidebar did not restore its width.')
   assert(await js('parseFloat(getComputedStyle(document.querySelector(".shell")).transitionDuration) > 0'))
-  await js(`document.querySelector('.rail nav button[aria-label="Investigations"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`)
-  await waitFor(() => js('document.querySelector(".toolbar-hint").textContent === "Investigations"'), 'Toolbar did not display the hovered action.')
-  assert(await js(`document.querySelector('.expanded .rail nav button[aria-label="Investigations"] .rail-label')?.textContent === 'Investigations'`))
+  await js(`document.querySelector('.rail nav button[aria-label="Domains"]').dispatchEvent(new PointerEvent('pointerover', { bubbles: true }))`)
+  await waitFor(() => js('document.querySelector(".toolbar-hint").textContent === "Domains"'), 'Toolbar did not display the hovered action.')
+  assert(await js(`document.querySelector('.expanded .rail nav button[aria-label="Domains"] .rail-label')?.textContent === 'Domains'`))
   await click('Toggle inspector')
   assert(await js('!document.querySelector(".inspector")'))
   await click('Toggle inspector')
@@ -226,11 +226,11 @@ try {
     label: b.getAttribute('aria-label'), id: b.dataset.navigationId, route: b.dataset.destination,
     icon: b.querySelector('svg').innerHTML, badge: b.querySelector('.coming-soon-badge')?.textContent
   }))`)
-  assert.equal(destinations.length, 15)
-  for (const key of ['id', 'route', 'icon']) assert.equal(new Set(destinations.map(item => item[key])).size, 15)
-  assert.deepEqual(destinations.filter(item => !item.badge).map(item => item.label), ['Investigations', 'History', 'Settings'])
+  assert.equal(destinations.length, 14)
+  for (const key of ['id', 'route', 'icon']) assert.equal(new Set(destinations.map(item => item[key])).size, 14)
+  assert.deepEqual(destinations.filter(item => !item.badge).map(item => item.label), ['Domains', 'History', 'Settings'])
   const planned = destinations.filter(item => item.badge === 'COMING SOON')
-  assert.equal(planned.length, 12)
+  assert.equal(planned.length, 11)
   const tabsBeforePreviews = await js('document.querySelectorAll(".tabs [role=tab]").length')
   for (const entry of planned) {
     await click(entry.label)
@@ -247,7 +247,7 @@ try {
   await click('New investigation')
   assert(await js('document.activeElement?.id === "domain-search-input"'))
   await click('History')
-  await click('Investigation')
+  await click('Domains')
   await js(`document.querySelector('.tabs [aria-selected=true]').dispatchEvent(new MouseEvent('contextmenu', { bubbles: true, clientX: 160, clientY: 60 }))`)
   await click('Close tabs to the right')
   assert.equal(await js('document.querySelectorAll(".tabs [role=tab]").length'), 1)
@@ -310,13 +310,21 @@ try {
     }
     await delay(300)
     await screenshot('globe')
-    await click('Investigation')
+    await click('Domains')
   }
   for (const view of ['DNS Records','IP & ASN','HTTP / HTTPS','TLS Certificates','Technology','Subdomains','Mail','Evidence']) {
     await click(view)
     await waitFor(() => js('document.querySelector(".domain-evidence h2")?.textContent === ' + JSON.stringify(view)), 'Contextual view did not open: ' + view)
     if (['DNS Records','IP & ASN','HTTP / HTTPS','TLS Certificates','Mail','Evidence'].includes(view)) {
       await waitFor(() => js('!!document.querySelector(".domain-evidence button")'), 'Recorded evidence was not displayed: ' + view)
+    }
+  }
+  for (const section of ['ASN & BGP', 'Hosting', 'CDN, Proxy & WAF', 'Sources & Datasets', 'Investigation History', 'Relationships & Graph']) {
+    await click(section)
+    const heading = section === 'Investigation History' ? 'Investigation history' : section
+    await waitFor(() => js('document.querySelector(".domain-evidence h2")?.textContent === ' + JSON.stringify(heading)), 'Domains section did not open: ' + section)
+    if (section === 'Sources & Datasets') {
+      assert(await js('!!document.querySelector(".progress .geo-dataset-form") && !!document.querySelector(".progress .relationships button")'))
     }
   }
   await click('DNS Records')
@@ -353,7 +361,7 @@ try {
   await click('Show 3D topology')
   await click('Close Investigation topology')
   await waitFor(() => js('!document.querySelector(".infrastructure canvas")'), 'Closed topology retained a canvas.')
-  await click('Investigation')
+  await click('Domains')
   await click('View JSON')
   await click('Expand all')
   await waitFor(() => js('document.querySelector(".json-tree").textContent.includes("sequence")'), 'JSON did not render evidence fields.')
@@ -373,7 +381,7 @@ try {
   await click('History')
   await waitFor(() => js('!!document.querySelector(".history-row")?.textContent.includes("example.com")'), 'Completed run absent from History.')
   await screenshot('history')
-  await click('Investigation')
+  await click('Domains')
   await js('document.querySelector(".event-list").scrollTop = 45')
   await waitFor(() => js('document.querySelector(".event-list").dataset.scrolling === "true"'), 'Scrolling did not reveal the scrollbar.')
   await waitFor(() => js('!document.querySelector(".event-list").hasAttribute("data-scrolling")'), 'Scrollbar did not hide after idle.')
@@ -409,7 +417,7 @@ try {
   await click('Replay timeline')
   await waitFor(() => js('Number(document.querySelector(".timeline-transport input").value) < Number(document.querySelector(".timeline-transport input").max)'), 'Replay did not reset the playhead.')
   await click('Close 3D Timeline')
-  await click('Investigation')
+  await click('Domains')
   await click('Relationships')
   assert(await js('!!document.querySelector(".relationships button")'))
   await js('document.querySelector(".relationships button").click()')

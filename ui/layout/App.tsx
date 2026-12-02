@@ -34,7 +34,7 @@ const moduleRegistry: Module[] = [
   { title: 'Globe', workspace: Scene, inspector: Inspector, activity: ActivityPanel },
   { title: 'Infrastructure', workspace: Infrastructure, inspector: Inspector, activity: ActivityPanel },
   { title: '3D Timeline', workspace: TimelineWorkspace, inspector: Inspector, activity: ActivityPanel },
-  { title: 'History', workspace: History, inspector: Inspector, activity: ActivityPanel },
+  { title: 'History', workspace: () => <History/>, inspector: Inspector, activity: ActivityPanel },
   { title: 'Settings', workspace: Settings },
   { title: 'JSON', workspace: JsonExplorer, inspector: Inspector },
 ]
@@ -190,7 +190,7 @@ export function App() {
         </section>}</main>
         {inspectorOpen && <aside className="inspector"><div className="panel-heading"><List size={15}/> Inspector<button aria-label="Collapse inspector" onClick={() => update({ inspectorOpen: false })}><ChevronDown size={15}/></button></div>{Details ? <Details/> : <div className="empty">No module selection</div>}</aside>}
       </div>
-      <footer><span><i className={running ? 'running' : 'ok'}/>{running ? 'Investigation in progress' : 'Local workspace'}</span><span>R-SCOPE {version}</span></footer>
+      <footer><span><i className={running ? 'running' : 'ok'}/>{running ? 'Investigation in progress' : 'Local workspace'}</span><span>R-SCOPE {version}-alpha</span></footer>
     </div>
   </div>
 }

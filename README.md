@@ -4,7 +4,7 @@
 
 **Explore, understand, and investigate digital infrastructure.**
 
-![Release v0.1.6-alpha](https://img.shields.io/badge/release-v0.1.6--alpha-42474b)
+![Release v0.1.7-alpha](https://img.shields.io/badge/release-v0.1.7--alpha-42474b)
 ![Windows x64](https://img.shields.io/badge/Windows-x64-42474b)
 ![Linux x64 and ARM64](https://img.shields.io/badge/Linux-x64%20%7C%20ARM64-42474b)
 ![macOS Intel and Apple Silicon](https://img.shields.io/badge/macOS-Intel%20%7C%20Apple%20Silicon-42474b)
@@ -34,7 +34,7 @@ Source failures are recorded independently. GeoIP is approximate, topology is lo
 
 ## Getting started
 
-See [v0.1.6-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.6-alpha) for currently published downloads. The Windows installer checksum is in `SHA256SUMS.txt`. The build instructions below let you try changes from the repository.
+See [v0.1.7-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.7-alpha) for currently published downloads. The Windows installer checksum is in `SHA256SUMS.txt`. The build instructions below let you try changes from the repository.
 
 | Platform | Package and installation |
 | --- | --- |
@@ -43,7 +43,7 @@ See [v0.1.6-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0
 | macOS Intel or Apple Silicon | Open the matching DMG and copy **R-SCOPE** to Applications. The alpha disk images are provided without Apple notarization. |
 
 ```powershell
-Get-FileHash .\R-SCOPE_0.1.6_x64-setup.exe -Algorithm SHA256
+Get-FileHash .\R-SCOPE_0.1.7_x64-setup.exe -Algorithm SHA256
 ```
 
 The Windows installer is unsigned and may show a reputation warning. Setup uses Microsoft Edge WebView2 and may need internet access to install that runtime.
@@ -61,7 +61,7 @@ npm run tauri -- dev
 
 `npm run tauri -- build` builds the optimized native desktop application and its platform packages. The packages are under `target/release/bundle/` for the default native target.
 
-Enter `example.com` in the toolbar to start. Inspect **Registration**, **Subdomains**, **IP & ASN**, and **Technology**. Open **Investigation topology** for the evidence graph, or open **View JSON** and choose **Unified snapshot (references)**. History reopens saved runs. To use a local GeoIP dataset, open **Settings** and provide a compatible JSON document and its publisher SHA-256. [Dataset format](docs/audits/BATCH_2_COMPLETION_REPORT.md)
+Enter `example.com` in the **Domains** toolbar. Inspect DNS, registration, subdomain, IP, routing, hosting, HTTP, TLS, CDN, mail, and technology evidence. **Relationships & Graph** opens the topology, globe, timeline and JSON Explorer. **Sources & Datasets** shows recorded collection outcomes and accepts a local GeoIP dataset with its publisher SHA-256. **Investigation History** reopens saved runs. [Dataset format](docs/audits/BATCH_2_COMPLETION_REPORT.md)
 
 ## Project goals and architecture
 
@@ -69,9 +69,19 @@ R-SCOPE brings evidence from domains, addresses, services and infrastructure int
 
 Tauri 2 connects a Rust collector and SQLite storage to a React and TypeScript desktop UI built with Vite. Three.js and React Three Fiber render the globe, topology and 3D timeline. The domain engine, storage engine and desktop adapters live in separate modules. [Architecture](docs/ARCHITECTURE.md) · [Data model](docs/DATA_MODEL.md)
 
+## Internet intelligence milestone (partial)
+
+The current milestone connects existing DNS, RDAP, Certificate Transparency, approximate GeoIP, hosting, routing, TLS and fingerprint observations to the unified evidence model. Mail policy DNS evidence and relationships, plus a Network Exposure view derived from recorded HTTP/HTTPS responses, are partially implemented. These views cover the observed origin only and are not a port census or a complete attack-surface inventory.
+
+- **Mail: partial** · DNS resolver outcomes and observed policy TXT records enter the snapshot; DKIM selector discovery and mail transport measurement are not implemented.
+- **Public web exposure: partial** · Service records are derived from HTTP/HTTPS responses already observed for the hostname; other public service inventories and history need separate sources.
+- **Vulnerability intelligence: not built** · Advisory correlation with package identity, versions, provenance and uncertainty handling remains future work.
+- **Host inventory and telemetry: not built** · Internal host, process and resource data require separately scoped authorized collection and are not established by public DNS/HTTP.
+
+This milestone does not mean Internet intelligence is complete. See the [coverage audit](docs/audits/INTERNET_INTELLIGENCE_FINAL_AUDIT.md), [execution status](docs/RSCOPE_EXECUTION_STATUS.md) and [roadmap](docs/ROADMAP.md) for limits and remaining work.
+
 ## Coming Soon
 
-- **Internet intelligence** · Broader subdomain, CT, IP and routing context, plus expanded local technology fingerprinting.
 - **Defensive security intelligence** · Advisory correlation, including CISA KEV, with explicit scope and evidence for authorized workflows.
 - **Infrastructure and observability** · Authorized host, container and service inventory, and later metrics, logs and alerts.
 - **Visualization and interoperability** · Shared graph projections, improved timelines and portable investigation import and export.

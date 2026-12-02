@@ -3,9 +3,11 @@ import { InvestigationHeader } from './InvestigationHeader'
 import { Activity, ArrowUpRight, ChevronRight } from 'lucide-react'
 import { useState } from 'react'
 import { Scene } from '../../scene3d/Scene'
-import { visible } from '../../services/workspace.service'
+import { go, visible } from '../../services/workspace.service'
 import { stages, type Payload } from '../../../modules/core-types/model'
 import { inspect, useWorkspace } from '../../stores/workspace'
+import { DomainSources } from './DomainSources'
+import { History } from '../history/History'
 export function Investigation({ onNewInvestigation }: { onNewInvestigation: () => void }) {
   const state = useWorkspace()
   const events = visible(state)
@@ -45,7 +47,16 @@ export function Investigation({ onNewInvestigation }: { onNewInvestigation: () =
         {Object.entries(certs).map(([name, data]) => <button key={name} onClick={() => inspect({ title: name, data: { source: 'crt.sh', ...(data as Payload) } })}>{name}<small>Certificate Transparency observation</small></button>)}
         {!hosting.length && !dns.length && !Object.keys(certs).length && <p>Relationships appear as evidence arrives.</p>}
       </div>}
-      </> : <DomainEvidence view={view} events={events}/>}
+      </> : view === 'Sources & Datasets' ? <DomainSources events={events} replaying={state.replay !== null}/>
+        : view === 'Investigation History' ? <History embedded onOpen={() => setView('Overview')}/>
+        : view === 'Relationships & Graph' ? <div className="domain-evidence" aria-label={view}>
+          <h2>{view}</h2><div className="relationships">
+            <button type="button" disabled={!state.id} onClick={() => go('Infrastructure', state.id)}>Open investigation topology<ArrowUpRight size={13}/></button>
+            <button type="button" disabled={!state.id} onClick={() => go('Globe', state.id)}>Open geographic globe<ArrowUpRight size={13}/></button>
+            <button type="button" disabled={!state.id} onClick={() => go('3D Timeline', state.id)}>Open investigation timeline<ArrowUpRight size={13}/></button>
+            <button type="button" disabled={!state.id} onClick={() => go('JSON', state.id)}>Open evidence JSON<ArrowUpRight size={13}/></button>
+          </div>
+        </div> : <DomainEvidence view={view} events={events} replaying={state.replay !== null}/>}
     </section>
   </div>
 }

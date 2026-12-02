@@ -68,6 +68,43 @@ pub struct Fragment {
 }
 
 impl Fragment {
+    fn link_observed_web_services(&mut self) {
+        let exchanges: Vec<_> = self
+            .observations
+            .iter()
+            .filter_map(|observation| {
+                if observation.kind != "http.response"
+                    || !observation.normalized["status"]
+                        .as_u64()
+                        .is_some_and(|status| (100..=599).contains(&status))
+                {
+                    return None;
+                }
+                let url = Url::parse(text(&observation.normalized, "url")?).ok()?;
+                if !matches!(url.scheme(), "http" | "https") {
+                    return None;
+                }
+                let port = url.port_or_known_default()?;
+                Some((
+                    observation.entity_id.clone(),
+                    observation.id.clone(),
+                    url.origin().ascii_serialization(),
+                    url.scheme().to_owned(),
+                    port,
+                ))
+            })
+            .collect();
+        for (origin_id, observation, origin, protocol, port) in exchanges {
+            let service = self.entity("service", &origin, json!({"protocol":protocol,"port":port,"transport":"tcp","coverage":"HTTP response observed"}));
+            self.connect(
+                "observed_web_service",
+                &origin_id,
+                &service,
+                &observation,
+                1.0,
+            );
+        }
+    }
     fn entity(&mut self, kind: &str, key: &str, attributes: Value) -> String {
         let id = format!(
             "{}:{key}",
@@ -162,6 +199,24 @@ fn text<'a>(value: &'a Value, key: &str) -> Option<&'a str> {
 }
 
 impl Projection<'_> {
+    fn dns_owner(&mut self, name: &str) -> Option<String> {
+        if let Ok(host) = super::domain(name) {
+            return Some(self.named_entity(&host));
+        }
+        if self.collector != "Mail" {
+            return None;
+        }
+        let root = self.target.strip_prefix("domain:")?;
+        let policy = name.trim_end_matches('.').to_ascii_lowercase();
+        let label = policy.strip_suffix(root)?.strip_suffix('.')?;
+        if !matches!(label, "_dmarc" | "_mta-sts" | "_smtp._tls") {
+            return None;
+        }
+        Some(
+            self.fragment
+                .entity("mail_policy", &policy, json!({"policy":label})),
+        )
+    }
     fn is_subdomain(&self, name: &str) -> bool {
         self.target.strip_prefix("domain:").is_some_and(|root| {
             name.strip_suffix(root)
@@ -368,7 +423,10 @@ impl Projection<'_> {
 
     fn dns(&mut self, data: &Value) {
         for (index, query) in array(&data["observations"]).enumerate() {
-            let Some(name) = text(query, "name").and_then(|value| super::domain(value).ok()) else {
+            let Some(name) = text(query, "name") else {
+                continue;
+            };
+            let Some(owner) = self.dns_owner(name) else {
                 continue;
             };
             let source = self.source(
@@ -376,7 +434,6 @@ impl Projection<'_> {
                 false,
             );
             let evidence = self.evidence(&source, &format!("/observations/{index}"), query);
-            let owner = self.fragment.entity("domain", &name, json!({}));
             let outcome = text(query, "outcome").unwrap_or("unknown");
             let failed = matches!(outcome, "query_failed" | "resolver_error");
             self.record(
@@ -384,7 +441,7 @@ impl Projection<'_> {
                 &owner,
                 "dns.query",
                 json!({
-                    "name":name,"type":query["type"],"outcome":outcome,"rcode":query["rcode"],
+                    "name":owner.split_once(':').map_or(name, |(_, key)| key),"type":query["type"],"outcome":outcome,"rcode":query["rcode"],
                     "truncated":query["truncated"],"authenticated":query["authenticated"]
                 }),
                 "observed",
@@ -405,10 +462,9 @@ impl Projection<'_> {
     }
 
     fn answer(&mut self, evidence: &Evidence, answer: &Value) {
-        let Some(name) = text(answer, "name").and_then(|value| super::domain(value).ok()) else {
+        let Some(owner) = text(answer, "name").and_then(|name| self.dns_owner(name)) else {
             return;
         };
-        let owner = self.named_entity(&name);
         let observation = self.record(
             evidence,
             &owner,
@@ -417,6 +473,18 @@ impl Projection<'_> {
             "observed",
             "verified",
         );
+        if owner.starts_with("mail_policy:")
+            && answer["type"].as_u64() == Some(16)
+            && answer["data"].is_string()
+        {
+            self.fragment.connect(
+                "publishes_mail_policy",
+                &self.target,
+                &owner,
+                &observation,
+                1.0,
+            );
+        }
         let (Some(kind), Some(value)) = (answer["type"].as_u64(), text(answer, "data")) else {
             return;
         };
@@ -611,7 +679,7 @@ pub fn project(
 ) -> Option<Fragment> {
     if !matches!(
         stage,
-        "DNS" | "Web" | "Hosting" | "Registration" | "Certificates"
+        "DNS" | "Mail" | "Web" | "Hosting" | "Registration" | "Certificates"
     ) || status == "started"
     {
         return None;
@@ -626,7 +694,7 @@ pub fn project(
         target,
     };
     match stage {
-        "DNS" => projection.dns(data),
+        "DNS" | "Mail" => projection.dns(data),
         "Web" if data.get("method").is_some() => projection.web(data),
         _ => projection.internet(domain, data),
     }
@@ -726,6 +794,8 @@ pub fn snapshot(run: &Value, rows: impl IntoIterator<Item = (Value, Option<Fragm
     if let Some(ended) = ended {
         timestamps["ended_at"] = json!(ended);
     }
+
+    combined.link_observed_web_services();
 
     // Track observation times without replacing differing source observations.
     let mut seen = BTreeMap::new();

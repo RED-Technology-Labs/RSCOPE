@@ -3,7 +3,7 @@ import { useState } from 'react'
 import { go, stored } from '../../services/workspace.service'
 import type { Event, Payload, Run } from '../../../modules/core-types/model'
 import { inspect, update, useWorkspace } from '../../stores/workspace'
-export function History() {
+export function History({ embedded = false, onOpen }: { embedded?: boolean; onOpen?: () => void } = {}) {
   const { runs, active } = useWorkspace()
   const [baseline, setBaseline] = useState('')
   const [error, setError] = useState('')
@@ -12,6 +12,7 @@ export function History() {
       const events = await stored(run.id)
       update({ id: run.id, events, replay: null, result: null })
       go('Investigation')
+      onOpen?.()
     } catch (error) { setError(String(error)) }
   }
   async function compare(run: Run) {
@@ -34,7 +35,8 @@ export function History() {
       inspect({ title: 'Snapshot comparison', data: comparison })
     } catch (error) { setError(String(error)) }
   }
-  return <section className="page"><h1>Investigation history</h1><p>Open stored observations or compare snapshots of the same domain.</p>
+  const Heading = embedded ? 'h2' : 'h1'
+  return <section className={embedded ? 'domain-evidence domain-history' : 'page'}><Heading>Investigation history</Heading><p>Open stored observations or compare snapshots of the same domain.</p>
     {error && <p role="alert">{error}</p>}
     {runs.map(run => <div className="history-row" key={run.id}>
       <button disabled={!!active} onClick={() => void open(run)}>{run.domain}</button><span>{new Date(run.started).toLocaleString()}</span><span>{run.status}</span>

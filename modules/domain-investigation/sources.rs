@@ -609,17 +609,29 @@ impl RunSources {
                 )
             }
             "Mail" => {
-                let jobs = [
+                let records = [
                     ("", "MX"),
                     ("", "TXT"),
                     ("_dmarc.", "TXT"),
                     ("_mta-sts.", "TXT"),
                     ("_smtp._tls.", "TXT"),
-                ]
-                .map(|(prefix, k)| (RESOLVERS[0], format!("{prefix}{name}"), k))
-                .to_vec();
+                ];
+                let jobs = |resolver| {
+                    records
+                        .map(|(prefix, kind)| (resolver, format!("{prefix}{name}"), kind))
+                        .to_vec()
+                };
+                let mut observations = queries(client, jobs(RESOLVERS[0])).await;
+                if observations.iter().all(|row| {
+                    matches!(
+                        row["outcome"].as_str(),
+                        Some("query_failed" | "resolver_error")
+                    )
+                }) {
+                    observations.extend(queries(client, jobs(RESOLVERS[1])).await);
+                }
                 Ok(
-                    json!({"observations":queries(client,jobs).await,"limitation":"DKIM requires a known selector."}),
+                    json!({"observations":observations,"limitation":"DKIM requires a known selector."}),
                 )
             }
             "Registration" => rdap(client, name).await,

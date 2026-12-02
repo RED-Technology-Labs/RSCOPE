@@ -6,9 +6,10 @@ import type { InvestigationSnapshot } from '../../../modules/core-types/investig
 import { addressEntityId } from '../../../modules/core-types/entity-identity'
 import { useInvestigationSnapshot } from './useInvestigationSnapshot'
 
-export const domainViews = ['Overview', 'DNS Records', 'IP & ASN', 'Registration', 'HTTP / HTTPS', 'TLS Certificates', 'Technology', 'Subdomains', 'Mail', 'Evidence'] as const
+export const evidenceViews = ['DNS Records', 'Registration', 'Subdomains', 'IP & ASN', 'ASN & BGP', 'Hosting', 'HTTP / HTTPS', 'TLS Certificates', 'CDN, Proxy & WAF', 'Mail', 'Technology', 'Network Exposure', 'Evidence'] as const
+export const domainViews = ['Overview', ...evidenceViews, 'Relationships & Graph', 'Sources & Datasets', 'Investigation History'] as const
 export type DomainView = typeof domainViews[number]
-type Section = Exclude<DomainView, 'Overview'>
+type Section = typeof evidenceViews[number]
 type Item = { title: string; caption?: string; data: Payload }
 function evidence(stage: Event): Payload {
   return { ...stage.data, at: stage.at, status: stage.status, sequence: stage.sequence }
@@ -27,10 +28,26 @@ function buildView(view: Section, events: Event[]): { items: Item[]; note: strin
   )
   const enrich = (data: Payload) => ({ ...data, at: web?.at, sequence: web?.sequence })
   switch (view) {
+    case 'Network Exposure':
+      return { items: [], note: 'Public web endpoints supported by recorded HTTP or HTTPS responses. Coverage is limited to the measured origin.' }
     case 'DNS Records':
       return { items: fromStage('DNS'), note: 'Inspect resolver results, record values, TTLs and query outcomes.' }
     case 'Registration':
       return { items: fromStage('Registration'), note: 'Registration evidence comes from the authoritative RDAP service and can contain redacted fields.' }
+    case 'ASN & BGP':
+    case 'Hosting': {
+      const hosting = terminal('Hosting')
+      const records = (hosting?.data?.records ?? []) as Payload[]
+      const routing = view === 'ASN & BGP'
+      return {
+        items: [...records.map(row => ({
+          title: row.ip,
+          caption: routing ? row.routing?.response?.data?.prefix ?? 'Routing prefix unavailable' : row.geo?.record?.country ?? 'Location unavailable',
+          data: { ...row, at: hosting?.at, sequence: hosting?.sequence, entity_id: addressEntityId(row.ip), investigation_id: hosting?.id },
+        })), ...fromStage('Hosting', 'Hosting collection')],
+        note: routing ? 'RIPEstat observations report the current covering prefix and origin ASN when available.' : 'Public allocation, reverse DNS and approximate location evidence.',
+      }
+    }
     case 'IP & ASN':
       return { items: addresses.map<Item>(address => {
         const asns = address.hosting?.routing?.response?.data?.asns
@@ -53,6 +70,13 @@ function buildView(view: Section, events: Event[]): { items: Item[]; note: strin
         caption: row.certificate.issuer,
         data: enrich({ ...row.certificate, source: row.source, classification: 'observed' }),
       }] : []), note: 'Only verified HTTPS leaf certificates are shown here. Connection errors are in HTTP / HTTPS.' }
+    case 'CDN, Proxy & WAF':
+      return { items: requests.flatMap(row => {
+        const headers = Object.fromEntries(Object.entries(row.headers ?? {}).filter(([name]) =>
+          ['via','cf-ray','x-vercel-id','x-amz-cf-id','x-served-by'].includes(name)))
+        return Object.keys(headers).length ? [{ title: row.source ?? row.protocol, caption: 'Indicative response headers',
+          data: enrich({ source: row.source, headers, classification: 'inferred', waf: 'Unverified' }) }] : []
+      }), note: 'Proxy and CDN signals come from recorded HTTP headers. WAF identity requires independent evidence.' }
     case 'Technology':
       return { items: requests.flatMap(row => {
         const technologies = (row.technology_indicators ?? []) as Payload[]
@@ -103,17 +127,32 @@ function discoveredNames(snapshot: InvestigationSnapshot): Item[] {
   })
 }
 
-export function DomainEvidence({ view, events }: { view: Section; events: Event[] }) {
+function observedServices(snapshot: InvestigationSnapshot): Item[] {
+  return snapshot.entities.filter(entity => entity.kind === 'service').map(entity => {
+    const relationships = snapshot.relationships.filter(edge => edge.to === entity.id && edge.kind === 'observed_web_service')
+    const evidence = new Set(relationships.flatMap(edge => edge.observation_ids))
+    return { title: entity.key, caption: 'HTTP response observed', data: {
+      ...entity.attributes, entity_id: entity.id, investigation_id: snapshot.investigation.id,
+      relationships, observations: snapshot.observations.filter(observation => evidence.has(observation.id)),
+    } }
+  })
+}
+
+export function DomainEvidence({ view, events, replaying }: { view: Section; events: Event[]; replaying: boolean }) {
   const latest = events.at(-1)
-  const snapshot = useInvestigationSnapshot(view === 'Subdomains' ? latest?.id : undefined, latest?.sequence ?? 0)?.snapshot
+  const needsSnapshot = !replaying && (view === 'Subdomains' || view === 'Network Exposure')
+  const result = useInvestigationSnapshot(needsSnapshot ? latest?.id : undefined, latest?.sequence ?? 0)
+  const snapshot = result?.snapshot
   const fallback = buildView(view, events)
-  const items = snapshot ? [...fallback.items.slice(0, 1), ...discoveredNames(snapshot)] : fallback.items
+  const items = !snapshot ? fallback.items : view === 'Network Exposure' ? observedServices(snapshot)
+    : [...fallback.items.slice(0, 1), ...discoveredNames(snapshot)]
   const note = view === 'Subdomains'
     ? 'Names can come from CT entries, recorded DNS answers or verified TLS certificates. A certificate name alone does not establish current DNS.'
-    : fallback.note
+    : view === 'Network Exposure' && replaying ? 'Return to the current run to inspect observed endpoints.' : fallback.note
   return <div className="domain-evidence" aria-label={view}>
     <h2>{view}</h2>
     <p>{note}</p>
+    {result?.error && <p role="alert">{result.error}</p>}
     {items.length ? <div className="relationships">{items.map((item, index) => <button type="button"
       key={item.title + ':' + index} onClick={() => inspect({ title: item.title, data: item.data })}>
       <span>{item.title}</span><ChevronRight size={14}/>{item.caption && <small>{item.caption}</small>}

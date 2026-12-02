@@ -1,6 +1,48 @@
 use super::*;
 
 #[test]
+fn mail_and_observed_web_exposure_keep_independent_evidence() {
+    let rows = [
+        (
+            "Mail",
+            "completed",
+            json!({"observations":[
+                {"name":"_dmarc.example.com","source":"Resolver","outcome":"answered",
+                "answers":[{"name":"_dmarc.example.com.","type":16,"data":"v=DMARC1; p=none"}]},
+                {"name":"_mta-sts.example.com","source":"Resolver","outcome":"nxdomain","rcode":3},
+                {"name":"_smtp._tls.example.com","source":"Resolver","outcome":"query_failed","message":"timeout"}
+            ]}),
+        ),
+        (
+            "Web",
+            "completed",
+            json!({"method":"Direct HTTP","https":{"chain":[{"source":"https://example.com/","status":403}]},
+            "http":{"message":"connection refused"}}),
+        ),
+    ];
+    let snapshot = build("completed", &rows, true);
+    assert_eq!(snapshot, build("completed", &rows, false));
+    let services: Vec<_> = array(&snapshot["entities"])
+        .filter(|entity| entity["kind"] == "service")
+        .collect();
+    assert_eq!(services.len(), 1);
+    assert_eq!(services[0]["attributes"]["port"], 443);
+    for (target, kind) in [
+        ("mail_policy:_dmarc.example.com", "publishes_mail_policy"),
+        ("service:https://example.com", "observed_web_service"),
+    ] {
+        assert!(
+            array(&snapshot["relationships"]).any(|edge| edge["to"] == target
+                && edge["kind"] == kind
+                && !edge["observation_ids"][0].is_null())
+        );
+    }
+    assert!(!array(&snapshot["relationships"])
+        .any(|edge| edge["to"] == "mail_policy:_mta-sts.example.com"));
+    assert!(array(&snapshot["errors"]).any(|error| error["collector_id"] == "Mail"));
+}
+
+#[test]
 fn canonical_name_merges_tls_dns_and_ct_into_one_entity() {
     let data = [
         (
