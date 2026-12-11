@@ -34,7 +34,7 @@ Source failures are recorded independently. GeoIP is approximate, topology is lo
 
 ## Getting started
 
-See [v0.1.7-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.7-alpha) for currently published downloads. The Windows installer checksum is in `SHA256SUMS.txt`. The build instructions below let you try changes from the repository.
+See [v0.1.7-alpha](https://github.com/RED-Technology-Labs/RSCOPE/releases/tag/v0.1.7-alpha) for currently published downloads. No checksum file is published with this release; the command below prints the installer hash if you want to record it. The build instructions below let you try changes from the repository.
 
 | Platform | Package and installation |
 | --- | --- |
